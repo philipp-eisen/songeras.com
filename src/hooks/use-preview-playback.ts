@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // Types
 // ===========================================
 
-export interface PreviewPlaybackState {
+interface PreviewPlaybackState {
   isPlaying: boolean
   isLoading: boolean
   currentTime: number
@@ -12,7 +12,7 @@ export interface PreviewPlaybackState {
   error: string | null
 }
 
-export interface UsePreviewPlaybackReturn {
+interface UsePreviewPlaybackReturn {
   state: PreviewPlaybackState
   play: (url: string) => Promise<void>
   pause: () => void

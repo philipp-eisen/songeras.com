@@ -258,11 +258,6 @@ export const useIsHost = () => usePlayGameStore((state) => state.derived.isHost)
 export const useActivePlayerTimeline = () =>
   usePlayGameStore((state) => state.derived.activePlayerTimeline)
 
-// Game/timelines selectors
-export const useGame = () => usePlayGameStore((state) => state.game)
-
-export const useTimelines = () => usePlayGameStore((state) => state.timelines)
-
 // DnD selectors
 export const useDndState = () => usePlayGameStore((state) => state.dnd)
 

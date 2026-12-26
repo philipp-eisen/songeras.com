@@ -25,5 +25,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint --max-warnings 0
+      - run: pnpm knip
       - run: pnpm test
       - run: pnpm build

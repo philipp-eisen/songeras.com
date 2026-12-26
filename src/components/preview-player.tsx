@@ -259,16 +259,3 @@ export function PreviewPlayer({
     </div>
   )
 }
-
-/**
- * Simple play/pause button for inline use
- */
-export function PreviewPlayButton({
-  previewUrl,
-  className,
-}: {
-  previewUrl?: string
-  className?: string
-}) {
-  return <PreviewPlayer previewUrl={previewUrl} compact className={className} />
-}
