@@ -3,7 +3,6 @@ import {
   DragOverlay,
   MouseSensor,
   TouchSensor,
-  closestCenter,
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
@@ -32,11 +31,23 @@ import type { GameData, TimelineData } from './types'
 /** Above this distance from the gaps, a drop does not count. */
 const DROP_MARGIN = 80
 
-/** Find the nearest gap, unless the player lets go far above the timeline. */
-const findGap: CollisionDetection = (args) => {
-  const tops = [...args.droppableRects.values()].map(({ top }) => top)
-  const pointerY = args.pointerCoordinates?.y ?? Infinity
-  return pointerY < Math.min(...tops) - DROP_MARGIN ? [] : closestCenter(args)
+/** Find the gap that is nearest to the pointer on the horizontal line. */
+const findGap: CollisionDetection = ({
+  pointerCoordinates,
+  droppableContainers,
+  droppableRects,
+}) => {
+  if (!pointerCoordinates) return []
+  const { x, y } = pointerCoordinates
+  return droppableContainers
+    .flatMap((droppableContainer) => {
+      const { id } = droppableContainer
+      const rect = droppableRects.get(id)
+      if (!rect || y < rect.top - DROP_MARGIN) return []
+      const value = Math.max(rect.left - x, x - rect.right, 0)
+      return [{ id, data: { droppableContainer, value } }]
+    })
+    .sort((a, b) => a.data.value - b.data.value)
 }
 
 /** Hold the card in its center. */
@@ -109,7 +120,9 @@ function Round({ game, timelines, turn }: RoundProps) {
       collisionDetection={findGap}
       onDragEnd={({ over }) => {
         const slot: unknown = over?.data.current?.slot
-        if (canPlace && typeof slot === 'number') void round.place(slot)
+        if (canPlace && typeof slot === 'number' && slot !== placedSlot) {
+          void round.place(slot)
+        }
       }}
     >
       <div className="flex h-dvh flex-col overflow-hidden">
@@ -171,7 +184,7 @@ function Round({ game, timelines, turn }: RoundProps) {
           result={result}
           canMove={canPlace}
           gapLabel={canPlace ? 'Place the song' : 'Bet'}
-          onChooseGap={round.pending ? undefined : chooseGap}
+          onChooseGap={chooseGap}
         />
       </div>
       <DragOverlay dropAnimation={null} modifiers={[centerOnPointer]}>

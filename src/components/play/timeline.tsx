@@ -1,4 +1,4 @@
-import { useDraggable } from '@dnd-kit/core'
+import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment } from 'react'
 import { cn } from '@/lib/utils'
@@ -16,6 +16,7 @@ interface TimelineProps {
   result: RoundResult | null
   canMove: boolean
   gapLabel: string
+  /** Leave out if the user cannot choose a gap now */
   onChooseGap?: (slot: number) => void
 }
 
@@ -67,11 +68,13 @@ function Cards({
       {Array.from({ length: timeline.cards.length + 1 }, (_, slot) => {
         const card = timeline.cards.at(slot)
         const bet = bets.find(({ slotIndex }) => slotIndex === slot)
+        // Only one bet fits in a gap, but the song can go on top of a bet.
+        const canChoose = slot !== placedSlot && (canMove || !bet)
         return (
           <Fragment key={slot === timeline.cards.length ? 'end' : card?._id}>
             {slot === placedSlot && (
               <li className="mx-2" ref={showInCenter}>
-                <DraggableCard disabled={!canMove}>
+                <DraggableCard slot={slot} disabled={!canMove}>
                   <PlacedCard result={result} />
                 </DraggableCard>
               </li>
@@ -81,7 +84,7 @@ function Cards({
                 <Gap
                   slot={slot}
                   label={`${gapLabel} ${describeGap(timeline, slot)}`}
-                  onChoose={onChooseGap}
+                  onChoose={canChoose ? onChooseGap : undefined}
                   bettor={game.players.find(
                     ({ _id }) => _id === bet?.bettorPlayerId,
                   )}
@@ -121,18 +124,28 @@ function describeGap({ cards }: TimelineData, slot: number): string {
 }
 
 interface DraggableCardProps {
+  slot: number
   disabled: boolean
   children: React.ReactNode
 }
 
-function DraggableCard({ disabled, children }: DraggableCardProps) {
+function DraggableCard({ slot, disabled, children }: DraggableCardProps) {
+  // The card is also a target, so a short drag puts it back.
+  const { setNodeRef: setTargetRef } = useDroppable({
+    id: 'placed-card',
+    data: { slot },
+    disabled,
+  })
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: 'placed-card',
     disabled,
   })
   return (
     <div
-      ref={setNodeRef}
+      ref={(element) => {
+        setNodeRef(element)
+        setTargetRef(element)
+      }}
       {...listeners}
       className={cn(
         !disabled && 'cursor-grab touch-none',

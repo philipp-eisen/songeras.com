@@ -28,7 +28,7 @@ export function PlayerToken({ name, seatIndex, className }: PlayerTokenProps) {
       )}
       style={{ backgroundColor: COLORS[seatIndex % COLORS.length] }}
     >
-      {name.charAt(0).toUpperCase()}
+      {Array.from(name)[0]?.toUpperCase()}
     </span>
   )
 }

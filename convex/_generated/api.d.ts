@@ -11,6 +11,7 @@
 import type * as appleMusic from "../appleMusic.js";
 import type * as auth from "../auth.js";
 import type * as games from "../games.js";
+import type * as guests from "../guests.js";
 import type * as http from "../http.js";
 import type * as lib_appleMusic from "../lib/appleMusic.js";
 import type * as lib_gameAccess from "../lib/gameAccess.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   appleMusic: typeof appleMusic;
   auth: typeof auth;
   games: typeof games;
+  guests: typeof guests;
   http: typeof http;
   "lib/appleMusic": typeof lib_appleMusic;
   "lib/gameAccess": typeof lib_gameAccess;

@@ -12,29 +12,30 @@ interface RoundActionsProps {
   round: ReturnType<typeof useRound>
 }
 
-/** At most one large button, which is the next step, and small extras. */
+/** At most one large button, for the next step, and small extras. */
 export function RoundActions({ phase, turn, round }: RoundActionsProps) {
   const { claimant, canAdvance, canSkip, canBuyCard } = turn
   const { pending } = round
 
+  // Placing the song removes the gap that had the focus, so the next step takes it.
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 empty:hidden sm:gap-3 sm:justify-start">
       {phase === 'awaitingReveal' && canAdvance && (
         <Button
+          autoFocus={turn.isMyTurn}
           size="lg"
           className="max-sm:h-14 max-sm:px-5"
           onClick={round.reveal}
-          disabled={pending}
         >
           Reveal!
         </Button>
       )}
       {phase === 'revealed' && canAdvance && (
         <Button
+          autoFocus={turn.isMyTurn}
           size="lg"
           className="max-sm:h-14 max-sm:px-5"
           onClick={round.next}
-          disabled={pending}
         >
           Next round
         </Button>

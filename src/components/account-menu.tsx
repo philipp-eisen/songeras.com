@@ -3,7 +3,7 @@ import {
   SignOutIcon,
   VinylRecordIcon,
 } from '@phosphor-icons/react'
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { PlayerToken } from '@/components/player-token'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,7 +17,6 @@ import { authClient } from '@/lib/auth-client'
 import { signInWithGoogle } from '@/lib/sign-in'
 
 export function AccountMenu() {
-  const router = useRouter()
   const { user, isPending, isGuest } = useCurrentUser()
 
   if (isPending) return <div className="h-10" />
@@ -32,8 +31,8 @@ export function AccountMenu() {
   const name = isGuest ? 'Guest' : user.name
   const handleSignOut = async () => {
     await authClient.signOut()
-    await router.navigate({ to: '/' })
-    await router.invalidate()
+    // A new page also ends the Convex connection of the old account.
+    window.location.assign('/')
   }
 
   return (
@@ -48,7 +47,7 @@ export function AccountMenu() {
         <div className="px-3 pb-2 pt-1">
           <p className="font-display text-xl">{name}</p>
           <p className="text-sm text-muted-foreground">
-            {isGuest ? 'Sign in to keep your playlists' : user.email}
+            {isGuest ? 'Sign in to keep your games' : user.email}
           </p>
         </div>
         {isGuest && (

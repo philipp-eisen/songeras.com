@@ -352,7 +352,7 @@ export const start = mutation({
       )
       .collect()
     const cards = readyTracks.flatMap((track) =>
-      track.releaseYear === undefined
+      track.releaseYear === undefined || !track.previewUrl
         ? []
         : [
             {
@@ -366,7 +366,7 @@ export const start = mutation({
     const minCards = players.length + MIN_DECK_SIZE
     if (cards.length < minCards) {
       throw new ConvexError(
-        `Playlist needs at least ${minCards} ready tracks with a release year (has ${cards.length})`,
+        `This playlist needs at least ${minCards} playable songs. It has ${cards.length}.`,
       )
     }
 

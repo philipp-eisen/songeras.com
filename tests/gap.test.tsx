@@ -24,9 +24,10 @@ it('reports its slot on a tap', () => {
   expect(onChoose).toHaveBeenCalledExactlyOnceWith(2)
 })
 
-it('cannot be chosen when another player bets on it', () => {
+it('shows a bet, and lets the active player place the song on it', () => {
+  const onChoose = vi.fn()
   renderGap({
-    onChoose: vi.fn(),
+    onChoose,
     bettor: {
       _id: 'kim' as Id<'gamePlayers'>,
       displayName: 'Kim',
@@ -38,6 +39,12 @@ it('cannot be chosen when another player bets on it', () => {
       isCurrentUser: false,
     },
   })
-  expect(screen.queryByRole('button')).toBeNull()
   expect(screen.getByText('Kim')).toBeTruthy()
+  screen.getByRole('button').click()
+  expect(onChoose).toHaveBeenCalledExactlyOnceWith(2)
+})
+
+it('is not a button when the user cannot choose it', () => {
+  renderGap({})
+  expect(screen.queryByRole('button')).toBeNull()
 })
