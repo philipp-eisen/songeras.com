@@ -9,13 +9,7 @@ if (!convexUrl) {
 // Derive site URL from cloud URL (e.g., https://xxx.convex.cloud -> https://xxx.convex.site)
 const convexSiteUrl = convexUrl.replace('.convex.cloud', '.convex.site')
 
-export const {
-  handler,
-  getToken,
-  fetchAuthQuery,
-  fetchAuthMutation,
-  fetchAuthAction,
-} = convexBetterAuthReactStart({
+export const { handler, getToken } = convexBetterAuthReactStart({
   convexUrl,
   convexSiteUrl,
 })

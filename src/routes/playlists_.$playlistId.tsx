@@ -11,11 +11,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import {
-  PlaylistHeader,
-  PlaylistStatusSummary,
-  TrackList,
-} from '@/components/playlists'
+import { PlaylistHeader } from '@/components/playlists/playlist-header'
+import { PlaylistStatusSummary } from '@/components/playlists/playlist-status-summary'
+import { TrackList } from '@/components/playlists/track-list'
 
 export const Route = createFileRoute('/playlists_/$playlistId')({
   beforeLoad: ({ context }) => {

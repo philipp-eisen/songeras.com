@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["convex/**/*.ts"],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "convex/**/*.ts",
+    "shared/**/*.ts",
+    "tests/**/*.{ts,tsx}"
+  ],
+  "ignore": ["src/generated/**"],
+  "ignoreIssues": {
+    "src/components/ui/**": ["exports", "types"]
+  }
+}

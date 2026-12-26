@@ -4,13 +4,11 @@ import { useMutation } from 'convex/react'
 import { useEffect, useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { GameData, TimelineData } from '@/components/play/types'
-import {
-  FinishedView,
-  GameControlsBar,
-  GameHeader,
-  GameStickyFooter,
-  LobbyView,
-} from '@/components/play'
+import { FinishedView } from '@/components/play/finished-view'
+import { GameControlsBar } from '@/components/play/game-controls-bar'
+import { GameHeader } from '@/components/play/game-header'
+import { GameStickyFooter } from '@/components/play/game-sticky-footer'
+import { LobbyView } from '@/components/play/lobby-view'
 import {
   getAllTimelinesQuery,
   getGameByJoinCodeQuery,

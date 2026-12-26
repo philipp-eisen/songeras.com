@@ -2,7 +2,8 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { PlaylistIcon } from '@phosphor-icons/react'
 import { listMyPlaylistsQuery } from '@/lib/convex-queries'
-import { ImportPlaylistCard, PlaylistsList } from '@/components/playlists'
+import { ImportPlaylistCard } from '@/components/playlists/import-playlist-card'
+import { PlaylistsList } from '@/components/playlists/playlists-list'
 
 export const Route = createFileRoute('/playlists')({
   beforeLoad: ({ context }) => {
