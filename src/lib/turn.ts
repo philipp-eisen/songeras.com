@@ -162,7 +162,7 @@ export function getGuide(
   if (isMyTurn) {
     return {
       title: isLocal ? `${name}, your turn!` : 'Your turn!',
-      hint: 'When did this song come out? Drag the record to a gap, or tap one.',
+      hint: 'When did this song come out? Drag the record to the right gap, or tap a gap.',
     }
   }
   return {

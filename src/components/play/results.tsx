@@ -26,7 +26,7 @@ export function Results({ game }: { game: GameData }) {
               <Confetti count={60} spread={380} />
               <CrownIcon
                 weight="fill"
-                className="absolute -top-14 left-1/2 size-20 -translate-x-1/2 text-primary"
+                className="absolute -top-14 left-1/2 size-20 -translate-x-1/2 text-gold"
               />
               <PlayerToken
                 name={winner.displayName}

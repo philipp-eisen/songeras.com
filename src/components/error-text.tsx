@@ -11,7 +11,7 @@ export function ErrorText({ children, className }: ErrorTextProps) {
     <p
       role="alert"
       className={cn(
-        'rounded-xl bg-destructive px-4 py-2 text-center font-bold text-white',
+        'rounded-xl bg-white px-4 py-2 text-center font-bold text-destructive',
         className,
       )}
     >

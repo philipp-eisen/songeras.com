@@ -78,7 +78,7 @@ function CoinButton({ price, children, ...props }: CoinButtonProps) {
   return (
     <Button variant="ghost" className="max-sm:px-4" {...props}>
       {children}
-      <span className="flex items-center gap-1 text-primary">
+      <span className="flex items-center gap-1 text-gold">
         {price}
         <CoinsIcon weight="fill" aria-label="coins" />
       </span>

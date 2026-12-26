@@ -36,7 +36,7 @@ export function Invite({ joinCode }: { joinCode: string }) {
         </div>
         <p className="text-lg font-bold leading-snug">
           Scan this, or enter the code at{' '}
-          <span className="text-primary">
+          <span className="text-gold">
             {origin.replace(/^https?:\/\//, '')}
           </span>
         </p>

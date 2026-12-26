@@ -64,7 +64,7 @@ export function Rules() {
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
         {COIN_RULES.map(([cost, text]) => (
           <div key={text} className="contents">
-            <dt className="whitespace-nowrap rounded-lg bg-primary px-2 font-display">
+            <dt className="whitespace-nowrap rounded-lg bg-gold px-2 font-display">
               {cost}
             </dt>
             <dd>{text}</dd>
