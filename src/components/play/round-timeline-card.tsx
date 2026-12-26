@@ -25,7 +25,8 @@ export function RoundTimelineCard({ card, isCorrect }: RoundTimelineCardProps) {
       <motion.div
         className="relative h-full w-full"
         style={{ transformStyle: 'preserve-3d' }}
-        initial={false}
+        // The active player mounts this card with the reveal, so it starts face down.
+        initial={{ rotateY: 0, x: 0 }}
         animate={{
           rotateY: card ? 180 : 0,
           x: isCorrect === false ? [0, -8, 8, -6, 6, -4, 4, 0] : 0,

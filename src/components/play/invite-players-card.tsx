@@ -1,5 +1,5 @@
 import { CheckIcon, CopyIcon, LinkIcon, UsersIcon } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,10 +12,16 @@ import {
 
 const COPIED_FEEDBACK_MS = 2000
 
+const subscribeToNothing = () => () => {}
+
 export function InvitePlayersCard({ joinCode }: { joinCode: string }) {
   const [copied, setCopied] = useState(false)
-  // The server does not know the origin.
-  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  // The server does not know the origin, so it renders the path only.
+  const origin = useSyncExternalStore(
+    subscribeToNothing,
+    () => window.location.origin,
+    () => '',
+  )
   const gameUrl = `${origin}/play/${joinCode}`
 
   useEffect(() => {
@@ -57,12 +63,7 @@ export function InvitePlayersCard({ joinCode }: { joinCode: string }) {
             weight="duotone"
             className="size-4 shrink-0 text-muted-foreground"
           />
-          <div
-            className="flex-1 truncate font-mono text-sm"
-            suppressHydrationWarning
-          >
-            {gameUrl}
-          </div>
+          <div className="flex-1 truncate font-mono text-sm">{gameUrl}</div>
           <Button
             onClick={handleCopy}
             size="sm"

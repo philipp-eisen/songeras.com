@@ -103,10 +103,12 @@ export function PlaylistItem({ playlist }: PlaylistItemProps) {
 
             {(status === 'processing' || status === 'ready') && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="gap-1 text-primary">
-                  <CheckCircleIcon weight="duotone" className="size-3" />
-                  {readyTracks} playable
-                </Badge>
+                {(status === 'processing' || readyTracks > 0) && (
+                  <Badge variant="outline" className="gap-1 text-primary">
+                    <CheckCircleIcon weight="duotone" className="size-3" />
+                    {readyTracks} playable
+                  </Badge>
+                )}
                 {unmatchedTracks > 0 && (
                   <Badge variant="outline" className="gap-1 text-warning">
                     <WarningIcon weight="duotone" className="size-3" />
