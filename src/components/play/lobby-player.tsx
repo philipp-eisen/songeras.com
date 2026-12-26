@@ -53,7 +53,7 @@ function NameInput({ name, onRename }: NameInputProps) {
   }
 
   return (
-    <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1 hover:bg-muted has-focus:bg-muted has-focus:ring-3 has-focus:ring-primary">
+    <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1 hover:bg-muted has-focus:bg-muted has-focus:ring-3 has-focus:ring-ring">
       <input
         aria-label={`Name of ${name}`}
         value={draft}

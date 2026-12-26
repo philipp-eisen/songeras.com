@@ -43,7 +43,7 @@ export const Route = createRootRouteWithContext<{
       },
       {
         name: 'theme-color',
-        content: '#2541e8',
+        content: '#2f2b96',
       },
     ],
     links: [

@@ -6,9 +6,9 @@
 
 :root {
   /* The table that everything lies on */
-  --background: #2541e8;
-  --background-deep: #1a2fb8;
-  --background-edge: #13228c;
+  --background: #2f2b96;
+  --background-deep: #221f6e;
+  --background-edge: #17154f;
   --foreground: #ffffff;
 
   --ink: #17133a;
@@ -17,11 +17,13 @@
   --popover: #ffffff;
   --popover-foreground: var(--ink);
 
-  --primary: #ffd02e;
-  --primary-edge: #d99c00;
+  --primary: #ff4b4b;
+  --primary-edge: #b32030;
   --primary-foreground: var(--ink);
+  /* Coins, prizes and focus */
+  --gold: #ffd02e;
   --secondary: #ffffff;
-  --secondary-edge: #b9c1f5;
+  --secondary-edge: #bab7ea;
   --secondary-foreground: var(--ink);
   --muted: #edeffc;
   --muted-foreground: #595684;
@@ -35,7 +37,7 @@
 
   --border: #17133a1f;
   --input: #17133a33;
-  --ring: #ffd02e;
+  --ring: var(--gold);
   --radius: 1rem;
 
   /* One color for each decade. All need dark ink on top. */
@@ -64,6 +66,7 @@
   --color-primary: var(--primary);
   --color-primary-edge: var(--primary-edge);
   --color-primary-foreground: var(--primary-foreground);
+  --color-gold: var(--gold);
   --color-secondary: var(--secondary);
   --color-secondary-edge: var(--secondary-edge);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -88,11 +91,32 @@
   --radius-4xl: calc(var(--radius) + 16px);
 
   --animate-record: record 4s linear infinite;
+  --animate-drag-me: drag-me 3s ease-in-out infinite;
   --animate-pop-in: pop-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 
   @keyframes record {
     to {
       rotate: 360deg;
+    }
+  }
+  /* Rest, lift, move toward the timeline, go back */
+  @keyframes drag-me {
+    0%,
+    40%,
+    100% {
+      translate: 0 0;
+      rotate: 0deg;
+      scale: 1;
+    }
+    50% {
+      translate: 0 -4%;
+      scale: 1.06;
+    }
+    68%,
+    76% {
+      translate: 0 20%;
+      rotate: 5deg;
+      scale: 1.06;
     }
   }
   @keyframes pop-in {

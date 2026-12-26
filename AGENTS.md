@@ -67,7 +67,7 @@ A game moves through `lobby` → `awaitingPlacement` → `awaitingReveal` → `r
 - Outside a game, use `useAsyncAction()` for pending and error state, and show the error with `ErrorText`.
 - A visitor can open every screen without a session, except `/playlists/$playlistId`, which uses `requireAuth`. Before a mutation, call `ensureSignedIn()`, which makes a guest account. In a loader, send user queries only if `context.isAuthenticated`, or they wait forever. Use `useCurrentUser()` for the user and the guest state.
 - For a link that looks like a button, use `<Link className={buttonVariants()}>`.
-- The game must look like a toy, not like a business app. Use the theme colors in `src/styles.css`, the `font-display` font for titles and buttons, and one large yellow button for the next step.
+- The game must look like a toy, not like a business app. Use the theme colors in `src/styles.css`, the `font-display` font for titles and buttons, and one large red button (`primary`) for the next step. Gold (`gold`) is for coins and prizes.
 - Tell the player what to do in one short sentence. The UI says "coins". The backend says "tokens".
 - Keep components small, and one topic for each file.
 
