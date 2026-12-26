@@ -9,17 +9,9 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import { createServerFn } from '@tanstack/react-start'
 import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react'
-import { ThemeProvider } from 'next-themes'
 import { Toaster } from 'sonner'
 import { getToken } from '@/lib/auth-server'
 import { authClient } from '@/lib/auth-client'
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
-import { ThemeToggle } from '@/components/theme-toggle'
 import appCss from '../styles.css?url'
 import type { QueryClient } from '@tanstack/react-query'
 import type { ConvexQueryClient } from '@convex-dev/react-query'
@@ -44,6 +36,15 @@ export const Route = createRootRouteWithContext<{
       {
         title: 'Song Eras',
       },
+      {
+        name: 'description',
+        content:
+          'Hear a song. Guess when it came out. A music party game for one screen or many phones.',
+      },
+      {
+        name: 'theme-color',
+        content: '#2541e8',
+      },
     ],
     links: [
       {
@@ -51,6 +52,8 @@ export const Route = createRootRouteWithContext<{
         type: 'image/svg+xml',
         href: '/favicon.svg',
       },
+      { rel: 'apple-touch-icon', href: '/icon-512.png' },
+      { rel: 'manifest', href: '/manifest.json' },
       {
         rel: 'stylesheet',
         href: appCss,
@@ -91,40 +94,27 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <head>
         <HeadContent />
       </head>
-      <body className="bg-background text-foreground">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset>
-              <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4">
-                <SidebarTrigger className="-ml-1" />
-                <ThemeToggle />
-              </header>
-              <main className="min-h-0 min-w-0 flex-1">{children}</main>
-            </SidebarInset>
-          </SidebarProvider>
-          <Toaster />
-          <TanStackDevtools
-            config={{
-              position: 'bottom-right',
-            }}
-            plugins={[
-              {
-                name: 'Tanstack Router',
-                render: <TanStackRouterDevtoolsPanel />,
-              },
-            ]}
-          />
-        </ThemeProvider>
+      <body>
+        {children}
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            className: 'rounded-2xl! font-sans! text-base! font-bold!',
+          }}
+        />
+        <TanStackDevtools
+          config={{ position: 'bottom-left' }}
+          plugins={[
+            {
+              name: 'Tanstack Router',
+              render: <TanStackRouterDevtoolsPanel />,
+            },
+          ]}
+        />
         <Scripts />
       </body>
     </html>

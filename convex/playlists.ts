@@ -1,4 +1,4 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { requireIdentity } from './lib/gameAccess'
 import { preserveTrackForGames } from './lib/gameCards'
 import {
@@ -155,11 +155,11 @@ export const removeTrack = mutation({
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
     const track = await ctx.db.get('playlistTracks', args.trackId)
-    if (!track) throw new Error('Track not found')
+    if (!track) throw new ConvexError('Track not found')
 
     const playlist = await ctx.db.get('playlists', track.playlistId)
     if (!playlist || playlist.ownerUserId !== identity.subject) {
-      throw new Error('Not authorized')
+      throw new ConvexError('Not authorized')
     }
 
     await ctx.db.patch('playlists', playlist._id, {

@@ -1,6 +1,9 @@
 /** Tokens that buy an automatic correct placement */
 export const TRADE_COST = 3
 
+export const JOIN_CODE_LENGTH = 6
+export const MAX_NAME_LENGTH = 20
+
 /**
  * Compute valid insertion indices for a card with the given year.
  * Returns all valid indices where the card can be placed.

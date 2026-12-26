@@ -37,7 +37,7 @@ async function getRoundCard(
 
   const card = await ctx.db.get('gameCards', game.currentRound.cardId)
   const track = card && (await getCardTrack(ctx, card))
-  return track && { card, track }
+  return track && { card, track, isRevealed: game.phase === 'revealed' }
 }
 
 /** Get the timelines of all players of a game, in turn order. */
@@ -83,7 +83,7 @@ export const getAllTimelines = query({
   },
 })
 
-/** Get the audio of the round song. The title stays hidden until the reveal. */
+/** Get the audio of the round song. The Apple Music link shows the title, so it stays hidden until the reveal. */
 export const getCurrentRoundSongPreview = query({
   args: { gameId: v.id('games') },
   returns: v.union(
@@ -102,7 +102,7 @@ export const getCurrentRoundSongPreview = query({
     return (
       round && {
         previewUrl: round.track.previewUrl,
-        appleMusicId: round.track.appleMusicId,
+        appleMusicId: round.isRevealed ? round.track.appleMusicId : undefined,
       }
     )
   },

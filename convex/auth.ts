@@ -1,8 +1,9 @@
 import { createClient } from '@convex-dev/better-auth'
 import { convex } from '@convex-dev/better-auth/plugins'
+import { requireRunMutationCtx } from '@convex-dev/better-auth/utils'
 import { betterAuth } from 'better-auth'
 import { anonymous } from 'better-auth/plugins'
-import { components } from './_generated/api'
+import { components, internal } from './_generated/api'
 import { env } from './_generated/server'
 import authConfig from './auth.config'
 import type { GenericCtx } from '@convex-dev/better-auth'
@@ -38,6 +39,16 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       // Anonymous plugin for guest sign-in (players joining without a full account)
       anonymous({
         emailDomainName: 'guest.songgame.local',
+        // Better Auth deletes the guest after this.
+        onLinkAccount: async ({ anonymousUser, newUser }) => {
+          await requireRunMutationCtx(ctx).runMutation(
+            internal.guests.moveToAccount,
+            {
+              guestUserId: anonymousUser.user.id,
+              accountUserId: newUser.user.id,
+            },
+          )
+        },
       }),
     ],
   })

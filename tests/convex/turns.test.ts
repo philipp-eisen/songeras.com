@@ -135,7 +135,7 @@ it.each(['resolve', 'skip'])(
   },
 )
 
-it('trades 3 tokens for a card in the correct slot, and can win', async () => {
+it('buys a card for 3 coins, puts it in the correct slot, and can win', async () => {
   const round = await setupRound({ winCondition: 2 })
   const { t, host, gameId, hostSeat } = round
   const trade = () =>
@@ -143,7 +143,7 @@ it('trades 3 tokens for a card in the correct slot, and can win', async () => {
       gameId,
       actingPlayerId: hostSeat,
     })
-  await expect(trade()).rejects.toThrow('Need 3 tokens')
+  await expect(trade()).rejects.toThrow('Need 3 coins')
   await t.run(async (ctx) => {
     await ctx.db.patch('gamePlayers', hostSeat, { tokenBalance: 4 })
     const nextCard = await ctx.db
@@ -162,6 +162,26 @@ it('trades 3 tokens for a card in the correct slot, and can win', async () => {
     winnerId: hostSeat,
     players: [{ tokenBalance: 1 }, { tokenBalance: 2 }],
   })
+})
+
+it('does not sell a card after a bet, because the slots would move', async () => {
+  const round = await setupRound()
+  const { t, host, guest, gameId, hostSeat, guestSeat } = round
+  await t.run((ctx) =>
+    ctx.db.patch('gamePlayers', hostSeat, { tokenBalance: 3 }),
+  )
+  await guest.mutation(api.turns.placeBet, {
+    gameId,
+    actingPlayerId: guestSeat,
+    slotIndex: 0,
+  })
+  await expect(
+    host.mutation(api.turns.tradeTokensForCard, {
+      gameId,
+      actingPlayerId: hostSeat,
+    }),
+  ).rejects.toThrow('after a bet')
+  expect(await years(round)).toEqual([[1990], [1990]])
 })
 
 it('closes the gap in the turn order when a player leaves', async () => {

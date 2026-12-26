@@ -1,49 +1,47 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { AppLogo } from '@/components/app-logo'
-import { CreateGameCard } from '@/components/home/create-game-card'
-import { JoinGameCard } from '@/components/home/join-game-card'
-import { SignInCard } from '@/components/home/sign-in-card'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { JoinForm } from '@/components/home/join-form'
+import { OpenGames } from '@/components/home/open-games'
+import { HowToPlaySteps } from '@/components/how-to-play'
+import { Page } from '@/components/page'
+import { buttonVariants } from '@/components/ui/button'
+import { Vinyl } from '@/components/vinyl'
+import { Wordmark } from '@/components/wordmark'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { listMyPlaylistsQuery } from '@/lib/convex-queries'
 
-export const Route = createFileRoute('/')({
-  loader: async ({ context }) => {
-    if (context.isAuthenticated) {
-      await context.queryClient.ensureQueryData(listMyPlaylistsQuery())
-    }
-  },
-  component: HomePage,
-})
+export const Route = createFileRoute('/')({ component: HomePage })
 
 function HomePage() {
-  const { user, isGuest, isPending } = useCurrentUser()
-
-  if (isPending) {
-    return (
-      <section className="flex items-center justify-center p-8">
-        <p className="text-muted-foreground">Loading...</p>
-      </section>
-    )
-  }
+  const { user } = useCurrentUser()
 
   return (
-    <section className="flex min-h-[80vh] flex-col items-center justify-center p-4">
-      <header className="mb-8 text-center">
-        <div className="mb-4 flex items-center justify-center gap-3">
-          <AppLogo size={48} className="text-primary" />
-          <h1 className="text-4xl font-bold">Song Eras</h1>
-        </div>
-        <p className="text-lg text-muted-foreground">When was it released?</p>
-      </header>
-
-      <div className="grid w-full max-w-2xl gap-6">
-        <JoinGameCard />
-        {user && !isGuest ? (
-          <CreateGameCard />
-        ) : (
-          <SignInCard isGuest={isGuest} />
-        )}
+    <Page hideLogo className="relative items-center gap-10">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed left-1/2 top-[48dvh] -z-10 w-[max(110vw,60rem)] -translate-x-1/2"
+      >
+        <Vinyl isSpinning />
       </div>
-    </section>
+
+      <div className="text-center">
+        <h1>
+          <Wordmark className="text-[clamp(3.75rem,15vw,9rem)]" />
+        </h1>
+        <p className="mt-3 text-xl font-bold sm:text-2xl">
+          Hear a song. Guess when it came out. Beat your friends.
+        </p>
+      </div>
+
+      <div className="flex w-full max-w-sm flex-col gap-5">
+        <Link to="/new" className={buttonVariants({ size: 'lg' })}>
+          Start a game
+        </Link>
+        <JoinForm />
+        {user && <OpenGames />}
+      </div>
+
+      <div className="mt-auto w-full">
+        <HowToPlaySteps />
+      </div>
+    </Page>
   )
 }

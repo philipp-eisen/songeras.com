@@ -36,7 +36,7 @@ pnpm build
 ```
 
 Tests run locally without credentials or a live backend. They cover game rules,
-Convex access and mutations, playlist updates, game state, and audio playback.
+Convex access and mutations, playlist updates, turns, and audio playback.
 `vitest.config.ts` keeps tests separate from the Vite and Cloudflare build plugins.
 GitHub Actions runs these checks on pull requests and on `main`.
 
@@ -45,13 +45,22 @@ Agents follow the rules in [AGENTS.md](AGENTS.md).
 ## Code layout
 
 - `src/routes/` contains routes. `src/components/` contains the UI.
-- `src/stores/` contains the store and provider for each active game.
+- `src/lib/turn.ts` decides what each player can do now, and the guide text.
 - `convex/` contains the schema and public API. `convex/lib/` contains shared backend code.
 - `shared/game-rules.ts` contains placement rules used by the server and browser.
 - `tests/` contains the test suite.
 
 Game cards store a copy of their song data. Playlist updates preserve data for older
 cards before deleting source tracks. Existing game timelines and previews remain available.
+
+## Starter music
+
+Players can start without an account. `shared/starter-packs.ts` lists the packs, and
+`scripts/starter-songs.txt` lists their songs. To change the songs:
+
+1. Edit `scripts/starter-songs.txt`.
+2. Run `node scripts/build-starter-songs.mjs`. It adds previews and covers from iTunes.
+3. Change `SONGS_VERSION` in `convex/lib/starterPacks.ts`, so new games use the new songs.
 
 ## Deployment
 

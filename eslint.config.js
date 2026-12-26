@@ -72,7 +72,8 @@ export default [
         {
           selector:
             "JSXOpeningElement[name.name=/Icon$/]:not(:has(> JSXAttribute[name.name='weight']))",
-          message: 'Set `weight="duotone"` on Phosphor icons.',
+          message:
+            'Set a `weight` on Phosphor icons: `fill` for objects, `bold` for signs.',
         },
       ],
     },

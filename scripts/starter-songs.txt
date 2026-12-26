@@ -1,0 +1,153 @@
+1954|Bill Haley & His Comets|Rock Around the Clock
+1956|Elvis Presley|Hound Dog
+1957|Elvis Presley|Jailhouse Rock
+1957|Jerry Lee Lewis|Great Balls of Fire
+1958|Chuck Berry|Johnny B. Goode
+1958|Ritchie Valens|La Bamba
+1961|Ben E. King|Stand By Me
+1963|The Beatles|I Want to Hold Your Hand
+1963|Johnny Cash|Ring of Fire
+1964|Roy Orbison|Oh, Pretty Woman
+1964|The Animals|House of the Rising Sun
+1965|The Rolling Stones|(I Can't Get No) Satisfaction
+1965|James Brown|I Got You (I Feel Good)
+1965|The Beatles|Yesterday
+1966|The Beach Boys|Good Vibrations
+1966|Nancy Sinatra|These Boots Are Made for Walkin'
+1967|Aretha Franklin|Respect
+1967|The Doors|Light My Fire
+1967|Van Morrison|Brown Eyed Girl
+1968|Marvin Gaye|I Heard It Through the Grapevine
+1969|Creedence Clearwater Revival|Bad Moon Rising
+1969|Neil Diamond|Sweet Caroline
+1969|Jackson 5|I Want You Back
+1970|Simon & Garfunkel|Bridge Over Troubled Water
+1971|John Lennon|Imagine
+1971|Bill Withers|Ain't No Sunshine
+1971|Led Zeppelin|Stairway to Heaven
+1972|Stevie Wonder|Superstition
+1972|Elton John|Rocket Man
+1973|Dolly Parton|Jolene
+1974|ABBA|Waterloo
+1974|Lynyrd Skynyrd|Sweet Home Alabama
+1975|Queen|Bohemian Rhapsody
+1976|ABBA|Dancing Queen
+1976|Eagles|Hotel California
+1977|Bee Gees|Stayin' Alive
+1977|Fleetwood Mac|Dreams
+1978|Village People|Y.M.C.A.
+1978|Gloria Gaynor|I Will Survive
+1978|Earth, Wind & Fire|September
+1979|Michael Jackson|Don't Stop 'Til You Get Enough
+1979|The Buggles|Video Killed the Radio Star
+1979|Pink Floyd|Another Brick in the Wall, Pt. 2
+1980|AC/DC|Back in Black
+1980|Blondie|Call Me
+1981|Journey|Don't Stop Believin'
+1981|Soft Cell|Tainted Love
+1982|Toto|Africa
+1982|Survivor|Eye of the Tiger
+1982|Michael Jackson|Billie Jean
+1983|Eurythmics|Sweet Dreams (Are Made of This)
+1983|Cyndi Lauper|Girls Just Want to Have Fun
+1983|The Police|Every Breath You Take
+1984|a-ha|Take On Me
+1984|Prince|When Doves Cry
+1984|Wham!|Wake Me Up Before You Go-Go
+1984|Bruce Springsteen|Dancing in the Dark
+1985|Tears for Fears|Everybody Wants to Rule the World
+1985|Whitney Houston|How Will I Know
+1985|Kate Bush|Running Up That Hill (A Deal with God)
+1986|Bon Jovi|Livin' On a Prayer
+1986|Europe|The Final Countdown
+1987|Rick Astley|Never Gonna Give You Up
+1987|Whitney Houston|I Wanna Dance with Somebody (Who Loves Me)
+1987|Guns N' Roses|Sweet Child O' Mine
+1988|Tracy Chapman|Fast Car
+1989|Madonna|Like a Prayer
+1989|The B-52's|Love Shack
+1990|MC Hammer|U Can't Touch This
+1990|Vanilla Ice|Ice Ice Baby
+1991|Nirvana|Smells Like Teen Spirit
+1991|R.E.M.|Losing My Religion
+1992|Whitney Houston|I Will Always Love You
+1992|Ace of Base|All That She Wants
+1993|Haddaway|What Is Love
+1994|Green Day|Basket Case
+1994|The Cranberries|Zombie
+1995|Oasis|Wonderwall
+1995|Coolio|Gangsta's Paradise
+1995|Alanis Morissette|Ironic
+1996|Spice Girls|Wannabe
+1996|Backstreet Boys|Quit Playing Games (With My Heart)
+1997|Aqua|Barbie Girl
+1997|The Verve|Bitter Sweet Symphony
+1997|Natalie Imbruglia|Torn
+1998|Britney Spears|...Baby One More Time
+1998|Cher|Believe
+1998|The Goo Goo Dolls|Iris
+1999|TLC|No Scrubs
+1999|Backstreet Boys|I Want It That Way
+1999|Eiffel 65|Blue (Da Ba Dee)
+2000|OutKast|Ms. Jackson
+2000|*NSYNC|Bye Bye Bye
+2000|Eminem|The Real Slim Shady
+2001|Kylie Minogue|Can't Get You Out of My Head
+2001|Shakira|Whenever, Wherever
+2002|Eminem|Lose Yourself
+2002|Avril Lavigne|Complicated
+2003|Beyoncé|Crazy In Love
+2003|The White Stripes|Seven Nation Army
+2003|OutKast|Hey Ya!
+2003|The Killers|Mr. Brightside
+2004|Usher|Yeah!
+2005|Gorillaz|Feel Good Inc.
+2005|Gwen Stefani|Hollaback Girl
+2006|Amy Winehouse|Rehab
+2006|Gnarls Barkley|Crazy
+2006|Justin Timberlake|SexyBack
+2007|Rihanna|Umbrella
+2008|Coldplay|Viva la Vida
+2008|Lady Gaga|Just Dance
+2008|Beyoncé|Single Ladies (Put a Ring on It)
+2009|Black Eyed Peas|I Gotta Feeling
+2009|Taylor Swift|You Belong With Me
+2010|Adele|Rolling in the Deep
+2010|Bruno Mars|Just the Way You Are
+2011|LMFAO|Party Rock Anthem
+2011|Avicii|Levels
+2011|Gotye|Somebody That I Used to Know
+2012|PSY|Gangnam Style
+2012|Macklemore & Ryan Lewis|Thrift Shop
+2012|Carly Rae Jepsen|Call Me Maybe
+2013|Daft Punk|Get Lucky
+2013|Lorde|Royals
+2013|Pharrell Williams|Happy
+2014|Mark Ronson|Uptown Funk
+2014|Taylor Swift|Shake It Off
+2014|Hozier|Take Me to Church
+2015|Adele|Hello
+2015|Justin Bieber|Sorry
+2015|The Weeknd|Can't Feel My Face
+2016|Justin Timberlake|CAN'T STOP THE FEELING!
+2016|Sia|Cheap Thrills
+2017|Ed Sheeran|Shape of You
+2017|Luis Fonsi|Despacito
+2017|Dua Lipa|New Rules
+2018|Childish Gambino|This Is America
+2018|Lady Gaga|Shallow
+2019|Billie Eilish|bad guy
+2019|Lil Nas X|Old Town Road
+2019|The Weeknd|Blinding Lights
+2019|Harry Styles|Watermelon Sugar
+2019|Taylor Swift|Cruel Summer
+2020|Dua Lipa|Levitating
+2020|Glass Animals|Heat Waves
+2021|Olivia Rodrigo|good 4 u
+2021|Lil Nas X|MONTERO (Call Me By Your Name)
+2022|Harry Styles|As It Was
+2022|Beyoncé|CUFF IT
+2023|Miley Cyrus|Flowers
+2024|Sabrina Carpenter|Espresso
+2024|Chappell Roan|Good Luck, Babe!
+2024|Billie Eilish|BIRDS OF A FEATHER

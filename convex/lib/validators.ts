@@ -58,6 +58,7 @@ export const currentRoundValidator = v.object({
 export const playlistSourceValidator = v.union(
   v.literal('spotify'),
   v.literal('appleMusic'),
+  v.literal('starter'), // Ready-made pack, shared by all users
 )
 
 // Playlist processing status
