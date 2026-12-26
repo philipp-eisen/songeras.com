@@ -30,9 +30,8 @@
     "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/react-query": "^0.1.0",
     "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "@spotify/web-api-ts-sdk": "^1.2.0",
     "@tanstack/react-devtools": "^0.10.17",
@@ -47,14 +46,13 @@
     "convex": "^1.52.0",
     "jsonwebtoken": "^9.0.3",
     "motion": "^15.0.3",
-    "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
-    "zustand": "^5.1.1"
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.4",

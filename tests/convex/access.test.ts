@@ -73,7 +73,7 @@ it('allows a player to bet and claim a bonus only once per round', async () => {
       gameId,
       actingPlayerId: guestId,
     }),
-  ).rejects.toThrow('already claimed a token')
+  ).rejects.toThrow('already claimed a coin')
   expect(
     (await guest.query(api.games.get, { gameId }))?.players[1].tokenBalance,
   ).toBe(2)

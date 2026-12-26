@@ -4,7 +4,7 @@ import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query
 import { ConvexQueryClient } from '@convex-dev/react-query'
 import { routeTree } from './routeTree.gen'
 import { PendingFallback } from './components/pending-fallback'
-import { RouteError } from './components/route-error'
+import { RouteError, RouteNotFound } from './components/route-error'
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL
 
@@ -43,7 +43,7 @@ export function getRouter() {
     defaultPendingComponent: PendingFallback,
     defaultPendingMs: 100, // Show pending UI after 100ms to avoid flashes
     defaultErrorComponent: RouteError,
-    defaultNotFoundComponent: () => <p>not found</p>,
+    defaultNotFoundComponent: RouteNotFound,
   })
 
   setupRouterSsrQueryIntegration({

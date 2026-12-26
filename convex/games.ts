@@ -1,4 +1,5 @@
 import { ConvexError, v } from 'convex/values'
+import { JOIN_CODE_LENGTH, MAX_NAME_LENGTH } from '../shared/game-rules'
 import { mutation, query } from './_generated/server'
 import {
   findUserSeat,
@@ -8,7 +9,6 @@ import {
   requireIdentity,
   verifyCanActForPlayer,
 } from './lib/gameAccess'
-import { JOIN_CODE_LENGTH, MAX_NAME_LENGTH } from '../shared/game-rules'
 import { snapshotTrack } from './lib/gameCards'
 import { buildGameResponse, gameResponseValidator } from './lib/gameResponse'
 import { createRound } from './lib/rounds'

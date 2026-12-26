@@ -8,7 +8,7 @@
 1963|The Beatles|I Want to Hold Your Hand
 1963|Johnny Cash|Ring of Fire
 1964|Roy Orbison|Oh, Pretty Woman
-1964|The Animals|The House of the Rising Sun
+1964|The Animals|House of the Rising Sun
 1965|The Rolling Stones|(I Can't Get No) Satisfaction
 1965|James Brown|I Got You (I Feel Good)
 1965|The Beatles|Yesterday
@@ -20,7 +20,7 @@
 1968|Marvin Gaye|I Heard It Through the Grapevine
 1969|Creedence Clearwater Revival|Bad Moon Rising
 1969|Neil Diamond|Sweet Caroline
-1969|The Jackson 5|I Want You Back
+1969|Jackson 5|I Want You Back
 1970|Simon & Garfunkel|Bridge Over Troubled Water
 1971|John Lennon|Imagine
 1971|Bill Withers|Ain't No Sunshine
@@ -71,7 +71,6 @@
 1991|Nirvana|Smells Like Teen Spirit
 1991|R.E.M.|Losing My Religion
 1992|Whitney Houston|I Will Always Love You
-1992|Rage Against the Machine|Killing In the Name
 1992|Ace of Base|All That She Wants
 1993|Haddaway|What Is Love
 1994|Green Day|Basket Case
@@ -102,7 +101,6 @@
 2003|OutKast|Hey Ya!
 2003|The Killers|Mr. Brightside
 2004|Usher|Yeah!
-2004|Green Day|Boulevard of Broken Dreams
 2005|Gorillaz|Feel Good Inc.
 2005|Gwen Stefani|Hollaback Girl
 2006|Amy Winehouse|Rehab
@@ -110,9 +108,9 @@
 2006|Justin Timberlake|SexyBack
 2007|Rihanna|Umbrella
 2008|Coldplay|Viva la Vida
-2008|Lady Gaga|Poker Face
+2008|Lady Gaga|Just Dance
 2008|Beyoncé|Single Ladies (Put a Ring on It)
-2009|The Black Eyed Peas|I Gotta Feeling
+2009|Black Eyed Peas|I Gotta Feeling
 2009|Taylor Swift|You Belong With Me
 2010|Adele|Rolling in the Deep
 2010|Bruno Mars|Just the Way You Are
@@ -147,7 +145,6 @@
 2020|Glass Animals|Heat Waves
 2021|Olivia Rodrigo|good 4 u
 2021|Lil Nas X|MONTERO (Call Me By Your Name)
-2021|Måneskin|I WANNA BE YOUR SLAVE
 2022|Harry Styles|As It Was
 2022|Beyoncé|CUFF IT
 2023|Miley Cyrus|Flowers

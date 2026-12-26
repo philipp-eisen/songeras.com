@@ -3,7 +3,8 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
 const OUTPUT = new URL('../convex/lib/starterSongs.json', import.meta.url)
-const UNWANTED = /karaoke|tribute|live|remix|cover|instrumental|re-?recorded/i
+const UNWANTED =
+  /karaoke|tribute|\blive\b|mix\]|remix|cover|instrumental|re-?recorded|bang?hra|vacation|taylor.s version/i
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const normalize = (text) =>
@@ -50,12 +51,11 @@ for (const line of lines) {
           normalize(title) || title.toLowerCase(),
         ),
     )
-    const match =
-      results.find(
-        (result) =>
-          !UNWANTED.test(result.trackName) &&
-          !UNWANTED.test(result.collectionName ?? ''),
-      ) ?? results[0]
+    const match = results.find(
+      (result) =>
+        !UNWANTED.test(result.trackName) &&
+        !UNWANTED.test(result.collectionName ?? ''),
+    )
     await wait(1500)
     if (!match) {
       console.warn(`No match: ${line}`)

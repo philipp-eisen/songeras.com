@@ -1,13 +1,12 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { ArrowLeftIcon } from '@phosphor-icons/react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { SongImage } from '@/components/music/song-image'
+import { TrackRow } from '@/components/music/track-row'
+import { Notice } from '@/components/notice'
+import { Page } from '@/components/page'
+import { buttonVariants } from '@/components/ui/button'
 import { getPlaylistWithAllTracksQuery } from '@/lib/convex-queries'
 import { requireAuth } from '@/lib/require-auth'
-import { NoticeCard } from '@/components/notice-card'
-import { buttonVariants } from '@/components/ui/button'
-import { PlaylistHeader } from '@/components/playlists/playlist-header'
-import { PlaylistStatusSummary } from '@/components/playlists/playlist-status-summary'
-import { TrackList } from '@/components/playlists/track-list'
 import type { Id } from '../../convex/_generated/dataModel'
 
 export const Route = createFileRoute('/playlists_/$playlistId')({
@@ -17,10 +16,10 @@ export const Route = createFileRoute('/playlists_/$playlistId')({
       getPlaylistWithAllTracksQuery(params.playlistId as Id<'playlists'>),
     )
   },
-  component: PlaylistDetailPage,
+  component: PlaylistPage,
 })
 
-function PlaylistDetailPage() {
+function PlaylistPage() {
   const { playlistId } = Route.useParams()
   const { data: playlist } = useSuspenseQuery(
     getPlaylistWithAllTracksQuery(playlistId as Id<'playlists'>),
@@ -28,37 +27,41 @@ function PlaylistDetailPage() {
 
   if (!playlist) {
     return (
-      <section className="mx-auto max-w-4xl p-4 sm:p-6">
-        <NoticeCard
-          title="Playlist Not Found"
-          description="This playlist doesn't exist or you don't have access to it."
-        >
-          <Link
-            to="/playlists"
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            <ArrowLeftIcon weight="duotone" className="size-4" />
-            Back to Playlists
+      <Page>
+        <Notice title="This playlist is gone">
+          <Link to="/playlists" className={buttonVariants()}>
+            My music
           </Link>
-        </NoticeCard>
-      </section>
+        </Notice>
+      </Page>
     )
   }
 
   return (
-    <section className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
-      <PlaylistHeader name={playlist.name} />
-
-      <PlaylistStatusSummary
-        imageUrl={playlist.imageUrl}
-        description={playlist.description}
-        totalTracks={playlist.totalTracks}
-        readyTracks={playlist.readyTracks}
-        unmatchedTracks={playlist.unmatchedTracks}
-        status={playlist.status}
-      />
-
-      <TrackList tracks={playlist.tracks} />
-    </section>
+    <Page className="gap-6">
+      <div className="flex flex-wrap items-center gap-5">
+        <SongImage url={playlist.imageUrl} className="size-28 rounded-3xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-4xl leading-tight">
+            {playlist.name}
+          </h1>
+          <p className="text-lg font-bold">{playlist.readyTracks} songs</p>
+        </div>
+        {playlist.status === 'ready' && (
+          <Link
+            to="/new"
+            search={{ playlist: playlist._id }}
+            className={buttonVariants({ size: 'lg' })}
+          >
+            Play
+          </Link>
+        )}
+      </div>
+      <ul className="divide-y rounded-3xl bg-card px-4 py-2 text-card-foreground">
+        {playlist.tracks.map((track) => (
+          <TrackRow key={track._id} track={track} />
+        ))}
+      </ul>
+    </Page>
   )
 }

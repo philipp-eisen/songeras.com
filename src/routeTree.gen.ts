@@ -10,7 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as GamesRouteImport } from './routes/games'
+import { Route as NewRouteImport } from './routes/new'
 import { Route as PlaylistsRouteImport } from './routes/playlists'
 import { Route as PlayJoinCodeRouteImport } from './routes/play.$joinCode'
 import { Route as PlaylistsPlaylistIdRouteImport } from './routes/playlists_.$playlistId'
@@ -21,9 +21,9 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GamesRoute = GamesRouteImport.update({
-  id: '/games',
-  path: '/games',
+const NewRoute = NewRouteImport.update({
+  id: '/new',
+  path: '/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlaylistsRoute = PlaylistsRouteImport.update({
@@ -49,7 +49,7 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/games': typeof GamesRoute
+  '/new': typeof NewRoute
   '/playlists': typeof PlaylistsRoute
   '/play/$joinCode': typeof PlayJoinCodeRoute
   '/playlists/$playlistId': typeof PlaylistsPlaylistIdRoute
@@ -57,7 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/games': typeof GamesRoute
+  '/new': typeof NewRoute
   '/playlists': typeof PlaylistsRoute
   '/play/$joinCode': typeof PlayJoinCodeRoute
   '/playlists/$playlistId': typeof PlaylistsPlaylistIdRoute
@@ -66,7 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/games': typeof GamesRoute
+  '/new': typeof NewRoute
   '/playlists': typeof PlaylistsRoute
   '/play/$joinCode': typeof PlayJoinCodeRoute
   '/playlists_/$playlistId': typeof PlaylistsPlaylistIdRoute
@@ -76,7 +76,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/games'
+    | '/new'
     | '/playlists'
     | '/play/$joinCode'
     | '/playlists/$playlistId'
@@ -84,7 +84,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/games'
+    | '/new'
     | '/playlists'
     | '/play/$joinCode'
     | '/playlists/$playlistId'
@@ -92,7 +92,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/games'
+    | '/new'
     | '/playlists'
     | '/play/$joinCode'
     | '/playlists_/$playlistId'
@@ -101,7 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  GamesRoute: typeof GamesRoute
+  NewRoute: typeof NewRoute
   PlaylistsRoute: typeof PlaylistsRoute
   PlayJoinCodeRoute: typeof PlayJoinCodeRoute
   PlaylistsPlaylistIdRoute: typeof PlaylistsPlaylistIdRoute
@@ -117,11 +117,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/games': {
-      id: '/games'
-      path: '/games'
-      fullPath: '/games'
-      preLoaderRoute: typeof GamesRouteImport
+    '/new': {
+      id: '/new'
+      path: '/new'
+      fullPath: '/new'
+      preLoaderRoute: typeof NewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/playlists': {
@@ -157,7 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  GamesRoute: GamesRoute,
+  NewRoute: NewRoute,
   PlaylistsRoute: PlaylistsRoute,
   PlayJoinCodeRoute: PlayJoinCodeRoute,
   PlaylistsPlaylistIdRoute: PlaylistsPlaylistIdRoute,

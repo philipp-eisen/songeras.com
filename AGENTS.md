@@ -41,10 +41,12 @@ CI runs format, lint, Knip, tests and build. Run them before you push. They do n
 
 ## Code map
 
-- `src/routes/` has thin routes. The UI is in `src/components/`, grouped by `home`, `play` and `playlists`.
-- `src/components/ui/` has shadcn/ui components on Base UI. Add a component only when you use it.
+- `src/routes/` has the screens: `/` (title) → `/new` (setup) → `/play/$joinCode` (join, lobby, table, results). `/playlists` has the imported music.
+- `src/components/` has the UI, grouped by `home`, `music` and `play`.
+- `src/components/ui/` has the base components on Base UI. Add a component only when you use it.
 - `src/hooks/` and `src/lib/` have shared frontend code. `src/lib/convex-queries.ts` has the query options.
-- `src/stores/play-game-store.ts` is the store for one active game.
+- `src/lib/turn.ts` decides what the current user can do, the round result and the guide text. It has no React code.
+- `shared/starter-packs.ts` has the music packs that need no account. The README tells how to change their songs.
 - `convex/*.ts` has the API. `convex/lib/` has the shared backend helpers.
 - `shared/game-rules.ts` has the rules that both sides use. Do not copy a rule into the frontend or the backend.
 - `tests/convex/` tests the backend with `convex-test`. The other tests cover rules, hooks and components.
@@ -60,12 +62,13 @@ A game moves through `lobby` → `awaitingPlacement` → `awaitingReveal` → `r
 ## Frontend rules
 
 - Keep server state in React Query. Convex updates it in real time.
-- In a game, read the turn with `useTurn()` and other state with `usePlayGameStore(selector)`. Run mutations with `runAction()`. It stores the error, and returns `false` when the mutation fails.
-- `syncGame()` is the only place that applies server updates to the drag state. Do not sync it with effects in components.
+- In a game, add new rules for "who can do what" to `getTurn()`, not to components. Run turn mutations with `useRound()`. It holds the pending state, the error and the chosen gap of the current round.
+- A timeline with `n` cards has the gaps `0` to `n`. Placements, bets and drops all use the same gap index.
 - Outside a game, use `useAsyncAction()` for pending and error state, and show the error with `ErrorText`.
-- Use `requireAuth` as `beforeLoad` on routes that need a user. Use `useCurrentUser()` for the user and the guest state.
+- A visitor can open every screen without a session, except `/playlists/$playlistId`, which uses `requireAuth`. Before a mutation, call `ensureSignedIn()`, which makes a guest account. In a loader, send user queries only if `context.isAuthenticated`, or they wait forever. Use `useCurrentUser()` for the user and the guest state.
 - For a link that looks like a button, use `<Link className={buttonVariants()}>`.
-- Theme colors are `oklch` values. Write `var(--primary)`, not `hsl(var(--primary))`.
+- The game must look like a toy, not like a business app. Use the theme colors in `src/styles.css`, the `font-display` font for titles and buttons, and one large yellow button for the next step.
+- Tell the player what to do in one short sentence. The UI says "coins". The backend says "tokens".
 - Keep components small, and one topic for each file.
 
 ## Backend rules

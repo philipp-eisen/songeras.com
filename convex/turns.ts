@@ -48,7 +48,7 @@ function requireRound(
 
 function requireTokensEnabled(game: Game) {
   if (!game.useTokens) {
-    throw new ConvexError('Tokens are not enabled for this game')
+    throw new ConvexError('Coins are not enabled for this game')
   }
 }
 
@@ -107,7 +107,7 @@ export const skipRound = mutation({
       args.actingPlayerId,
     )
     if (player.tokenBalance < 1)
-      throw new ConvexError('Not enough tokens to skip')
+      throw new ConvexError('Not enough coins to skip')
 
     await changeTokens(ctx, player, -1)
     await ctx.db.patch('gameCards', round.cardId, { state: 'discarded' })
@@ -163,7 +163,7 @@ export const placeBet = mutation({
       throw new ConvexError('Cannot bet on your own turn')
     }
     if (bettor.tokenBalance < 1)
-      throw new ConvexError('Not enough tokens to bet')
+      throw new ConvexError('Not enough coins to bet')
     if (round.bets.some((bet) => bet.bettorPlayerId === bettor._id)) {
       throw new ConvexError('You already placed a bet this round')
     }
@@ -215,14 +215,14 @@ export const claimGuessToken = mutation({
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
     requireTokensEnabled(game)
-    const round = requireRound(game, 'claim a token', ['revealed'])
+    const round = requireRound(game, 'claim a coin', ['revealed'])
     const player = await requireActingPlayer(ctx, game, args.actingPlayerId)
 
     if (round.tokenClaimers.includes(player._id)) {
-      throw new ConvexError('You already claimed a token this round')
+      throw new ConvexError('You already claimed a coin this round')
     }
     if (player.tokenBalance >= game.maxTokens) {
-      throw new ConvexError('You are at the maximum token limit')
+      throw new ConvexError('You are at the maximum coin limit')
     }
 
     await changeTokens(ctx, player, 1)
@@ -318,11 +318,11 @@ export const tradeTokensForCard = mutation({
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
     requireTokensEnabled(game)
-    const round = requireRound(game, 'trade tokens', [
-      'awaitingPlacement',
-      'awaitingReveal',
-      'revealed',
-    ])
+    // A new card moves the slots, so the placement and the bets must come later.
+    const round = requireRound(game, 'buy a card', ['awaitingPlacement'])
+    if (round.bets.length > 0) {
+      throw new ConvexError('You cannot buy a card after a bet')
+    }
     const player = await requireActivePlayer(
       ctx,
       game,
@@ -330,7 +330,7 @@ export const tradeTokensForCard = mutation({
       args.actingPlayerId,
     )
     if (player.tokenBalance < TRADE_COST) {
-      throw new ConvexError(`Need ${TRADE_COST} tokens to trade for a card`)
+      throw new ConvexError(`Need ${TRADE_COST} coins to buy a card`)
     }
 
     const card = await getNextCard(ctx, game._id)
