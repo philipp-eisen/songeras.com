@@ -9,7 +9,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
@@ -22,12 +22,28 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
+import { getErrorMessage } from '@/lib/errors'
+import { cn } from '@/lib/utils'
 import { api } from '../../../convex/_generated/api'
+import type { Icon } from '@phosphor-icons/react'
 import type { FunctionReturnType } from 'convex/server'
 
 export type TrackData = NonNullable<
   FunctionReturnType<typeof api.playlists.get>
 >['tracks'][number]
+
+const TRACK_STATUS: Record<
+  TrackData['status'],
+  { label: string; icon: Icon; color: string }
+> = {
+  ready: { label: 'Matched', icon: CheckCircleIcon, color: 'text-primary' },
+  pending: {
+    label: 'Pending',
+    icon: ClockIcon,
+    color: 'text-muted-foreground',
+  },
+  unmatched: { label: 'Unmatched', icon: XCircleIcon, color: 'text-warning' },
+}
 
 interface TrackItemProps {
   track: TrackData
@@ -42,25 +58,19 @@ export function TrackItem({ track }: TrackItemProps) {
     try {
       await removeTrack({ trackId: track._id })
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : 'Could not remove the track',
-      )
+      toast.error(getErrorMessage(error, 'Could not remove the track'))
       setIsRemoving(false)
     }
   }
 
-  const isReady = track.status === 'ready'
-  const isPending = track.status === 'pending'
-  const isUnmatched = track.status === 'unmatched'
+  const { label, icon: StatusIcon, color } = TRACK_STATUS[track.status]
 
   return (
     <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-      {/* Track number */}
       <span className="w-6 shrink-0 text-right text-sm tabular-nums text-muted-foreground sm:w-8">
         {track.position + 1}
       </span>
 
-      {/* Track artwork */}
       {track.imageUrl ? (
         <img
           src={track.imageUrl}
@@ -76,7 +86,6 @@ export function TrackItem({ track }: TrackItemProps) {
         </div>
       )}
 
-      {/* Track info */}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{track.title}</p>
         <p className="truncate text-sm text-muted-foreground">
@@ -91,65 +100,34 @@ export function TrackItem({ track }: TrackItemProps) {
         </span>
       )}
 
-      {/* Status badge */}
-      {isReady && (
-        <Badge variant="secondary" className="hidden shrink-0 gap-1 sm:flex">
-          <CheckCircleIcon weight="duotone" className="size-3 text-primary" />
-          <span className="hidden md:inline">Matched</span>
-        </Badge>
-      )}
-      {isPending && (
-        <Badge variant="outline" className="hidden shrink-0 gap-1 sm:flex">
-          <ClockIcon weight="duotone" className="size-3" />
-          <span className="hidden md:inline">Pending</span>
-        </Badge>
-      )}
-      {isUnmatched && (
-        <Badge
-          variant="outline"
-          className="hidden shrink-0 gap-1 text-warning sm:flex"
-        >
-          <XCircleIcon weight="duotone" className="size-3" />
-          <span className="hidden md:inline">Unmatched</span>
-        </Badge>
-      )}
+      <Badge
+        variant="outline"
+        className={cn('hidden shrink-0 gap-1 sm:flex', color)}
+      >
+        <StatusIcon weight="duotone" className="size-3" />
+        <span className="hidden md:inline">{label}</span>
+      </Badge>
+      <StatusIcon
+        weight="duotone"
+        className={cn('size-5 sm:hidden', color)}
+        aria-label={label}
+      />
 
-      {/* Mobile-only status indicator */}
-      <div className="sm:hidden">
-        {isReady && (
-          <CheckCircleIcon weight="duotone" className="size-5 text-primary" />
-        )}
-        {isPending && (
-          <ClockIcon
-            weight="duotone"
-            className="size-5 text-muted-foreground"
-          />
-        )}
-        {isUnmatched && (
-          <XCircleIcon weight="duotone" className="size-5 text-warning" />
-        )}
-      </div>
-
-      {/* Spotify link */}
       {track.spotifyTrackId && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hidden shrink-0 sm:flex"
-          render={
-            <a
-              href={`https://open.spotify.com/track/${track.spotifyTrackId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open in Spotify"
-            />
-          }
+        <a
+          href={`https://open.spotify.com/track/${track.spotifyTrackId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open in Spotify"
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon' }),
+            'hidden shrink-0 sm:flex',
+          )}
         >
           <SpotifyLogoIcon weight="duotone" className="size-4" />
-        </Button>
+        </a>
       )}
 
-      {/* Remove button */}
       <AlertDialog>
         <AlertDialogTrigger
           render={

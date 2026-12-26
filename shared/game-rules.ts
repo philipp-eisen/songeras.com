@@ -1,3 +1,6 @@
+/** Tokens that buy an automatic correct placement */
+export const TRADE_COST = 3
+
 /**
  * Compute valid insertion indices for a card with the given year.
  * Returns all valid indices where the card can be placed.

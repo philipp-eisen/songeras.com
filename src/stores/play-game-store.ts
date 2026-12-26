@@ -2,28 +2,17 @@ import { createContext, useContext } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { MYSTERY_CARD_ID } from '@/components/play/constants'
+import { getErrorMessage } from '@/lib/errors'
 import type {
   GameData,
   PlayerData,
   TimelineData,
 } from '@/components/play/types'
 
-// ============================================
-// Types
-// ============================================
+const EXIT_ANIMATION_MS = 400
 
-interface DndState {
-  items: Array<string>
-  activeId: string | null
-  wasExternalDrag: boolean
-}
-
-interface ActionState {
-  loading: boolean
-  error: string | null
-}
-
-interface DerivedGameState {
+/** Who plays now, and what the current user may do. */
+interface TurnState {
   activePlayer: PlayerData | undefined
   isActivePlayer: boolean
   myPlayer: PlayerData | undefined
@@ -31,200 +20,143 @@ interface DerivedGameState {
   activePlayerTimeline: TimelineData | undefined
 }
 
-interface PlayGameState {
-  // Source data (synced from React Query)
+interface DndState {
+  /** Card IDs in the active timeline, with the mystery card if it is placed */
+  items: Array<string>
+  activeId: string | null
+  /** The mystery card came from the stack in this drag */
+  wasExternalDrag: boolean
+}
+
+interface PlayGameStore {
   game: GameData
-  timelines: Array<TimelineData>
-
-  // DnD state
+  turn: TurnState
   dnd: DndState
-
-  // Action/mutation state
-  action: ActionState
-
-  // Animation state
+  action: { loading: boolean; error: string | null }
   isExiting: boolean
 
-  // Derived state (computed from game)
-  derived: DerivedGameState
-}
-
-interface PlayGameActions {
-  // Sync actions (called when React Query data changes)
   syncGame: (game: GameData, timelines: Array<TimelineData>) => void
-
-  // DnD actions
-  setDndItems: (items: Array<string>) => void
-  setDndActiveId: (id: string | null) => void
-  setWasExternalDrag: (value: boolean) => void
-  resetDndState: () => void
-
-  // Action state
-  wrapAction: <T>(action: () => Promise<T>) => Promise<T>
-
-  // Animation
-  setIsExiting: (isExiting: boolean) => void
-  triggerExitAnimation: () => Promise<void>
+  updateDnd: (change: Partial<DndState>) => void
+  resetDnd: () => void
+  /** Run a mutation. Returns false if it failed, and stores the error. */
+  runAction: (action: () => Promise<unknown>) => Promise<boolean>
+  playExitAnimation: () => Promise<void>
 }
 
-type PlayGameStore = PlayGameState & PlayGameActions
-
-// ============================================
-// Derived State Computation
-// ============================================
-
-const computeDerivedState = (
-  game: GameData,
-  timelines: Array<TimelineData>,
-): DerivedGameState => {
-  const activePlayer = game.players.find(
-    (p) => p.seatIndex === game.currentTurnSeatIndex,
-  )
+function getTurn(game: GameData, timelines: Array<TimelineData>): TurnState {
   const isHost = game.isCurrentUserHost
-  const isActivePlayer =
-    activePlayer?.isCurrentUser || (activePlayer?.kind === 'local' && isHost)
-  const myPlayer = game.players.find((p) => p.isCurrentUser)
-  const activePlayerTimeline = timelines.find(
-    (t) => t.playerId === activePlayer?._id,
+  const activePlayer = game.players.find(
+    (player) => player.seatIndex === game.currentTurnSeatIndex,
   )
-
   return {
     activePlayer,
-    isActivePlayer: !!isActivePlayer,
-    myPlayer,
+    isActivePlayer:
+      activePlayer !== undefined &&
+      (activePlayer.isCurrentUser || (activePlayer.kind === 'local' && isHost)),
+    myPlayer: game.players.find((player) => player.isCurrentUser),
     isHost,
-    activePlayerTimeline,
+    activePlayerTimeline: timelines.find(
+      (timeline) => timeline.playerId === activePlayer?._id,
+    ),
   }
 }
 
-// ============================================
-// Initial DnD Items Computation
-// ============================================
+function getCardIds(turn: TurnState): Array<string> {
+  return turn.activePlayerTimeline?.cards.map((card) => card._id) ?? []
+}
 
-const computeInitialDndItems = (
+function createDnd(game: GameData, turn: TurnState): DndState {
+  const cardIds = getCardIds(turn)
+  const placementIndex = game.currentRound?.placementIndex
+  return {
+    items:
+      placementIndex === undefined
+        ? cardIds
+        : cardIds.toSpliced(placementIndex, 0, MYSTERY_CARD_ID),
+    activeId: null,
+    wasExternalDrag: false,
+  }
+}
+
+/** Apply server changes to the cards, but keep the local mystery card position. */
+function syncItems(
+  items: Array<string>,
   game: GameData,
-  timelines: Array<TimelineData>,
-): Array<string> => {
-  const activePlayer = game.players.find(
-    (p) => p.seatIndex === game.currentTurnSeatIndex,
-  )
-  const activePlayerTimeline = timelines.find(
-    (t) => t.playerId === activePlayer?._id,
-  )
+  turn: TurnState,
+): Array<string> {
+  const cardIds = getCardIds(turn)
+  const localCardIds = items.filter((id) => id !== MYSTERY_CARD_ID)
+  const cardsChanged = cardIds.join() !== localCardIds.join()
+  const isPlaced = game.currentRound?.placementIndex !== undefined
+  const localIndex = items.indexOf(MYSTERY_CARD_ID)
 
-  const cardIds = activePlayerTimeline?.cards.map((c) => c._id) ?? []
-  const placementIdx = game.currentRound?.placementIndex
-
-  // If repositioning (card already placed), include mystery card at placement index
-  if (placementIdx !== undefined) {
-    const items: Array<string> = [...cardIds]
-    items.splice(Math.min(placementIdx, cardIds.length), 0, MYSTERY_CARD_ID)
-    return items
-  }
-
-  return cardIds
+  if (isPlaced && localIndex === -1) return createDnd(game, turn).items
+  if (!cardsChanged) return items
+  return isPlaced ? cardIds.toSpliced(localIndex, 0, MYSTERY_CARD_ID) : cardIds
 }
-
-// ============================================
-// Store
-// ============================================
 
 export function createPlayGameStore(
   initialGame: GameData,
   initialTimelines: Array<TimelineData>,
 ) {
   let pendingActions = 0
+  const initialTurn = getTurn(initialGame, initialTimelines)
+
   return createStore<PlayGameStore>()((set, get) => ({
     game: initialGame,
-    timelines: initialTimelines,
-    dnd: {
-      items: computeInitialDndItems(initialGame, initialTimelines),
-      activeId: null,
-      wasExternalDrag: false,
-    },
+    turn: initialTurn,
+    dnd: createDnd(initialGame, initialTurn),
     action: { loading: false, error: null },
     isExiting: false,
-    derived: computeDerivedState(initialGame, initialTimelines),
 
-    syncGame: (nextGame, nextTimelines) => {
+    syncGame: (game, timelines) => {
       const previous = get()
-      const roundChanged =
-        previous.game._id !== nextGame._id ||
-        previous.game.currentRound?.cardId !== nextGame.currentRound?.cardId
-      set({
-        game: nextGame,
-        timelines: nextTimelines,
-        derived: computeDerivedState(nextGame, nextTimelines),
-        ...(roundChanged && {
-          dnd: {
-            items: computeInitialDndItems(nextGame, nextTimelines),
-            activeId: null,
-            wasExternalDrag: false,
-          },
+      const turn = getTurn(game, timelines)
+      const isNewRound =
+        previous.game._id !== game._id ||
+        previous.game.currentRound?.cardId !== game.currentRound?.cardId
+
+      if (isNewRound) {
+        set({
+          game,
+          turn,
+          dnd: createDnd(game, turn),
           isExiting: false,
           action: { ...previous.action, error: null },
-        }),
-      })
-    },
-
-    // DnD actions
-    setDndItems: (items) => {
-      set({ dnd: { ...get().dnd, items } })
-    },
-
-    setDndActiveId: (activeId) => {
-      set({ dnd: { ...get().dnd, activeId } })
-    },
-
-    setWasExternalDrag: (wasExternalDrag) => {
-      set({ dnd: { ...get().dnd, wasExternalDrag } })
-    },
-
-    resetDndState: () => {
-      const { game, timelines } = get()
-      set({
-        dnd: {
-          items: computeInitialDndItems(game, timelines),
-          activeId: null,
-          wasExternalDrag: false,
-        },
-      })
-    },
-
-    // Action state
-    wrapAction: async (action) => {
-      pendingActions += 1
-      set({ action: { loading: true, error: null } })
-      try {
-        const result = await action()
-        return result
-      } catch (err) {
-        set({
-          action: {
-            loading: pendingActions > 1,
-            error: err instanceof Error ? err.message : 'Action failed',
-          },
         })
-        set({ isExiting: false })
-        throw err
-      } finally {
-        pendingActions -= 1
-        set((state) => ({
-          action: { ...state.action, loading: pendingActions > 0 },
-        }))
+      } else {
+        const items = syncItems(previous.dnd.items, game, turn)
+        set({ game, turn, dnd: { ...previous.dnd, items } })
       }
     },
 
-    // Animation
-    setIsExiting: (isExiting) => {
-      set({ isExiting })
+    updateDnd: (change) => set(({ dnd }) => ({ dnd: { ...dnd, ...change } })),
+
+    resetDnd: () => set(({ game, turn }) => ({ dnd: createDnd(game, turn) })),
+
+    runAction: async (action) => {
+      pendingActions += 1
+      set({ action: { loading: true, error: null } })
+      let error: string | null = null
+      try {
+        await action()
+      } catch (err) {
+        error = getErrorMessage(err, 'Action failed')
+      }
+      pendingActions -= 1
+      set((state) => ({
+        action: {
+          loading: pendingActions > 0,
+          error: error ?? state.action.error,
+        },
+        isExiting: error === null && state.isExiting,
+      }))
+      return error === null
     },
 
-    triggerExitAnimation: async () => {
+    playExitAnimation: async () => {
       set({ isExiting: true })
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 400)
-      })
+      await new Promise((resolve) => setTimeout(resolve, EXIT_ANIMATION_MS))
     },
   }))
 }
@@ -233,54 +165,15 @@ export const PlayGameStoreContext = createContext<ReturnType<
   typeof createPlayGameStore
 > | null>(null)
 
-export function usePlayGameStore<T>(selector: (state: PlayGameStore) => T): T {
+/** Get the store itself, to read the latest state in event handlers. */
+export function usePlayGameStoreApi() {
   const store = useContext(PlayGameStoreContext)
   if (!store) throw new Error('PlayGameProvider is missing')
-  return useStore(store, selector)
+  return store
 }
 
-// ============================================
-// Selector Hooks
-// ============================================
+export function usePlayGameStore<T>(selector: (state: PlayGameStore) => T): T {
+  return useStore(usePlayGameStoreApi(), selector)
+}
 
-// Derived state selectors
-export const useActivePlayer = () =>
-  usePlayGameStore((state) => state.derived.activePlayer)
-
-export const useIsActivePlayer = () =>
-  usePlayGameStore((state) => state.derived.isActivePlayer)
-
-export const useMyPlayer = () =>
-  usePlayGameStore((state) => state.derived.myPlayer)
-
-export const useIsHost = () => usePlayGameStore((state) => state.derived.isHost)
-
-export const useActivePlayerTimeline = () =>
-  usePlayGameStore((state) => state.derived.activePlayerTimeline)
-
-// DnD selectors
-export const useDndState = () => usePlayGameStore((state) => state.dnd)
-
-// Individual DnD action selectors to avoid creating new objects
-export const useSetDndItems = () =>
-  usePlayGameStore((state) => state.setDndItems)
-
-export const useSetDndActiveId = () =>
-  usePlayGameStore((state) => state.setDndActiveId)
-
-export const useSetWasExternalDrag = () =>
-  usePlayGameStore((state) => state.setWasExternalDrag)
-
-export const useResetDndState = () =>
-  usePlayGameStore((state) => state.resetDndState)
-
-// Action state selectors
-export const useActionState = () => usePlayGameStore((state) => state.action)
-
-export const useWrapAction = () => usePlayGameStore((state) => state.wrapAction)
-
-// Animation selectors
-export const useIsExiting = () => usePlayGameStore((state) => state.isExiting)
-
-export const useTriggerExitAnimation = () =>
-  usePlayGameStore((state) => state.triggerExitAnimation)
+export const useTurn = () => usePlayGameStore((state) => state.turn)

@@ -4,12 +4,10 @@ import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
 
 interface TimelineCardWrapperProps {
-  releaseYear: number
+  /** Leave out while the year is a secret */
+  releaseYear?: number
   children: ReactNode
-  className?: string
-  /** Whether the card has been revealed (for round cards) */
-  isRevealed?: boolean
-  /** Whether the placement was correct (only used when revealed) */
+  /** The result of a revealed placement */
   isCorrect?: boolean
 }
 
@@ -21,13 +19,11 @@ interface TimelineCardWrapperProps {
 export function TimelineCardWrapper({
   releaseYear,
   children,
-  className,
-  isRevealed,
   isCorrect,
 }: TimelineCardWrapperProps) {
-  const showResult = isRevealed && isCorrect !== undefined
+  const showResult = isCorrect !== undefined
   return (
-    <div className={cn('relative shrink-0', className)}>
+    <div className="relative shrink-0">
       {/* Year marker container - absolutely positioned on both mobile and desktop */}
       <div
         className={cn(
@@ -48,7 +44,7 @@ export function TimelineCardWrapper({
             'md:order-last md:w-auto md:text-center md:pt-3',
           )}
         >
-          {releaseYear}
+          {releaseYear ?? '?'}
         </span>
         {/* Dot with result indicator overlay */}
         <div className="relative">

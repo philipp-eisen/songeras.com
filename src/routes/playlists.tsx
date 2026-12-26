@@ -1,16 +1,13 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { PlaylistIcon } from '@phosphor-icons/react'
 import { listMyPlaylistsQuery } from '@/lib/convex-queries'
+import { requireAuth } from '@/lib/require-auth'
 import { ImportPlaylistCard } from '@/components/playlists/import-playlist-card'
 import { PlaylistsList } from '@/components/playlists/playlists-list'
 
 export const Route = createFileRoute('/playlists')({
-  beforeLoad: ({ context }) => {
-    if (!context.isAuthenticated) {
-      throw redirect({ to: '/' })
-    }
-  },
+  beforeLoad: requireAuth,
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(listMyPlaylistsQuery())
   },

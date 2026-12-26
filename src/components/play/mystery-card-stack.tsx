@@ -133,25 +133,6 @@ function DraggableCardStack({
         >
           {cardsRemaining}
         </motion.div>
-
-        {/* Animated glow effect - only when active */}
-        {!isInactive && (
-          <motion.div
-            className="pointer-events-none absolute -inset-2 -z-10 rounded-2xl"
-            animate={{
-              boxShadow: [
-                '0 0 20px 4px hsl(var(--primary) / 0.2)',
-                '0 0 25px 6px hsl(var(--primary) / 0.3)',
-                '0 0 20px 4px hsl(var(--primary) / 0.2)',
-              ],
-            }}
-            transition={{
-              duration: 2,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
-          />
-        )}
       </motion.div>
     </div>
   )

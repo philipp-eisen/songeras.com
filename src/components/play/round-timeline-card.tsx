@@ -1,89 +1,47 @@
 import { SealQuestionIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
-import { useEffect, useState } from 'react'
 
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { ConfettiBurst } from './confetti-burst'
-import { CardText } from './card-text'
+import { GameCard } from './game-card'
+import type { CardData } from './types'
+
+const FLIP_SECONDS = 0.6
 
 interface RoundTimelineCardProps {
-  /** Whether to show the revealed (back) side */
-  isRevealed: boolean
-  /** Whether the placement was correct (only used when revealed) */
+  /** The revealed card. The mystery side shows while it is null. */
+  card: CardData | null
+  /** The result of the placement, after the reveal */
   isCorrect?: boolean
-  /** Card data to show on the back (revealed side) */
-  cardData?: {
-    title: string
-    releaseYear: number
-    artistName?: string
-    imageUrl?: string | null
-  }
 }
 
-export function RoundTimelineCard({
-  isRevealed,
-  isCorrect,
-  cardData,
-}: RoundTimelineCardProps) {
-  const [shouldShake, setShouldShake] = useState(false)
-  const [showConfetti, setShowConfetti] = useState(false)
-
-  // Trigger shake animation when revealed as wrong
-  useEffect(() => {
-    if (isRevealed && isCorrect === false) {
-      // Delay shake to happen after flip completes
-      const timer = setTimeout(() => {
-        setShouldShake(true)
-      }, 600)
-      return () => clearTimeout(timer)
-    }
-  }, [isRevealed, isCorrect])
-
-  // Trigger confetti when revealed as correct
-  useEffect(() => {
-    if (isRevealed && isCorrect === true) {
-      let hideTimer: NodeJS.Timeout | undefined
-      // Delay confetti to sync with flip animation completion
-      const showTimer = setTimeout(() => {
-        setShowConfetti(true)
-        // Auto-hide confetti after animation
-        hideTimer = setTimeout(() => setShowConfetti(false), 800)
-      }, 500)
-      return () => {
-        clearTimeout(showTimer)
-        if (hideTimer) clearTimeout(hideTimer)
-      }
-    }
-  }, [isRevealed, isCorrect])
-
+/** The placed card. It flips on reveal, then shows confetti or shakes. */
+export function RoundTimelineCard({ card, isCorrect }: RoundTimelineCardProps) {
   return (
     <div className="relative h-40 w-28 shrink-0" style={{ perspective: 1000 }}>
-      {/* Confetti burst for correct answers */}
-      <ConfettiBurst isActive={showConfetti} />
+      {isCorrect && <ConfettiBurst delay={FLIP_SECONDS - 0.1} />}
 
-      {/* Card container for flip + shake */}
       <motion.div
         className="relative h-full w-full"
         style={{ transformStyle: 'preserve-3d' }}
+        // The active player mounts this card with the reveal, so it starts face down.
+        initial={{ rotateY: 0, x: 0 }}
         animate={{
-          rotateY: isRevealed ? 180 : 0,
-          x: shouldShake ? [0, -8, 8, -6, 6, -4, 4, 0] : 0,
+          rotateY: card ? 180 : 0,
+          x: isCorrect === false ? [0, -8, 8, -6, 6, -4, 4, 0] : 0,
         }}
         transition={{
-          rotateY: { duration: 0.6, ease: 'easeInOut' },
-          x: { duration: 0.5, ease: 'easeInOut' },
+          rotateY: { duration: FLIP_SECONDS, ease: 'easeInOut' },
+          x: { delay: FLIP_SECONDS, duration: 0.5, ease: 'easeInOut' },
         }}
       >
-        {/* Front face - Mystery card */}
         <div
           className="absolute inset-0"
           style={{ backfaceVisibility: 'hidden' }}
         >
           <MysteryCardFace />
         </div>
-
-        {/* Back face - Revealed card */}
         <div
           className="absolute inset-0"
           style={{
@@ -91,11 +49,7 @@ export function RoundTimelineCard({
             transform: 'rotateY(180deg)',
           }}
         >
-          <RevealedCardFace
-            cardData={cardData}
-            isCorrect={isCorrect}
-            isRevealed={isRevealed}
-          />
+          {card && <RevealedCardFace card={card} isCorrect={isCorrect} />}
         </div>
       </motion.div>
     </div>
@@ -121,90 +75,49 @@ function MysteryCardFace() {
   )
 }
 
-interface RevealedCardFaceProps {
-  cardData?: {
-    title: string
-    releaseYear: number
-    artistName?: string
-    imageUrl?: string | null
-  }
-  isCorrect?: boolean
-  isRevealed: boolean
-}
-
 function RevealedCardFace({
-  cardData,
+  card,
   isCorrect,
-  isRevealed,
-}: RevealedCardFaceProps) {
+}: {
+  card: CardData
+  isCorrect?: boolean
+}) {
+  const color = isCorrect ? 'var(--success)' : 'var(--destructive)'
+
   return (
     <div className="relative h-full w-full">
-      {/* Glow effect behind card */}
-      {isRevealed && isCorrect !== undefined && (
+      {isCorrect !== undefined && (
         <motion.div
           className={cn(
             'absolute -inset-1 rounded-2xl',
             isCorrect ? 'bg-success/20' : 'bg-destructive/20',
           )}
           initial={{ opacity: 0 }}
-          animate={{
-            opacity: [0.4, 0.8, 0.4],
-            scale: [1, 1.02, 1],
-          }}
-          transition={{
-            duration: 1.5,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
+          animate={{ opacity: [0.4, 0.8, 0.4], scale: [1, 1.02, 1] }}
+          transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
           style={{
-            boxShadow: isCorrect
-              ? '0 0 20px hsl(var(--success)), 0 0 40px hsl(var(--success) / 0.5)'
-              : '0 0 20px hsl(var(--destructive)), 0 0 40px hsl(var(--destructive) / 0.5)',
+            boxShadow: `0 0 12px ${color}`,
           }}
         />
       )}
-
-      <Card
-        size="sm"
+      <GameCard
+        title={card.title}
+        artistName={card.artistNames[0]}
+        imageUrl={card.imageUrl}
         className={cn(
-          'relative h-full w-full items-center gap-1 overflow-visible p-2 text-center transition-colors duration-300',
-          isRevealed &&
-            isCorrect === true &&
-            'ring-2 ring-success ring-offset-1 ring-offset-background',
-          isRevealed &&
-            isCorrect === false &&
-            'ring-2 ring-destructive ring-offset-1 ring-offset-background',
+          'relative overflow-visible',
+          isCorrect !== undefined &&
+            'ring-2 ring-offset-1 ring-offset-background',
+          isCorrect === true && 'ring-success',
+          isCorrect === false && 'ring-destructive',
         )}
-      >
-        <CardContent className="flex h-full flex-col items-center gap-1 overflow-hidden p-0">
-          {cardData?.imageUrl && (
-            <img
-              src={cardData.imageUrl}
-              alt=""
-              className="h-20 w-20 shrink-0 rounded-md object-cover"
-            />
-          )}
-          {/* Text container: fills remaining space, keeps artist anchored at bottom */}
-          <div className="flex min-h-0 w-full flex-1 flex-col justify-between">
-            <CardText
-              text={cardData?.title ?? 'Unknown'}
-              className="line-clamp-2 w-full text-xs font-medium leading-tight"
-            />
-            {cardData?.artistName && (
-              <CardText
-                text={cardData.artistName}
-                className="mt-0.5 w-full truncate text-xs text-muted-foreground"
-              />
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      />
     </div>
   )
 }
 
 /** Draggable mystery card for placement - used in the controls bar */
-export function DraggableMysteryCard({ className }: { className?: string }) {
+export function DraggableMysteryCard() {
   return (
     <Card
       size="sm"
@@ -214,7 +127,6 @@ export function DraggableMysteryCard({ className }: { className?: string }) {
         'ring-2 ring-primary/50 ring-offset-2 ring-offset-background',
         'shadow-lg shadow-primary/30',
         'transition-transform hover:scale-105 active:scale-95 active:cursor-grabbing',
-        className,
       )}
     >
       <CardContent className="flex flex-col items-center justify-center gap-2 p-0">
