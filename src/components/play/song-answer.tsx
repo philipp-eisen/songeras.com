@@ -11,7 +11,7 @@ export function SongAnswer({ card, appleMusicId }: SongAnswerProps) {
   const { title, artistNames, releaseYear } = card
 
   return (
-    <p className="my-2 flex items-center gap-3 text-left text-lg leading-tight max-sm:justify-center">
+    <p className="my-1 flex items-center gap-3 text-left text-lg sm:my-2 leading-tight max-sm:justify-center">
       <span
         className="shrink-0 rounded-xl px-3 py-1 font-display text-4xl leading-none text-ink"
         style={{ backgroundColor: getEraColor(releaseYear) }}

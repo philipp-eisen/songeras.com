@@ -31,7 +31,13 @@ export function RecordPlayer({
   const ButtonIcon = isPlaying ? PauseIcon : PlayIcon
 
   return (
-    <div className="relative w-[clamp(6rem,20dvh,17rem)] sm:w-[clamp(9rem,30dvh,17rem)] shrink-0">
+    <div
+      className={cn(
+        'relative shrink-0 transition-[width] sm:w-[clamp(9rem,30dvh,17rem)]',
+        // On a phone, the answer needs the space.
+        isRevealed ? 'w-[13dvh]' : 'w-[20dvh]',
+      )}
+    >
       <div
         className="rounded-full p-2"
         style={{

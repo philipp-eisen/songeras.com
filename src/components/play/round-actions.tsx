@@ -22,7 +22,7 @@ export function RoundActions({ phase, turn, round }: RoundActionsProps) {
       {phase === 'awaitingReveal' && canAdvance && (
         <Button
           size="lg"
-          className="max-sm:h-14 max-sm:px-6"
+          className="max-sm:h-14 max-sm:px-5"
           onClick={round.reveal}
           disabled={pending}
         >
@@ -32,7 +32,7 @@ export function RoundActions({ phase, turn, round }: RoundActionsProps) {
       {phase === 'revealed' && canAdvance && (
         <Button
           size="lg"
-          className="max-sm:h-14 max-sm:px-6"
+          className="max-sm:h-14 max-sm:px-5"
           onClick={round.next}
           disabled={pending}
         >
@@ -75,7 +75,7 @@ interface CoinButtonProps {
 
 function CoinButton({ price, children, ...props }: CoinButtonProps) {
   return (
-    <Button variant="ghost" {...props}>
+    <Button variant="ghost" className="max-sm:px-4" {...props}>
       {children}
       <span className="flex items-center gap-1 text-primary">
         {price}
