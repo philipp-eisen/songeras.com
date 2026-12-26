@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAction } from 'convex/react'
 import { PlusIcon } from '@phosphor-icons/react'
+import { ErrorText } from '@/components/error-text'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -10,37 +11,24 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { useAsyncAction } from '@/hooks/use-async-action'
 import { api } from '../../../convex/_generated/api'
 
 export function ImportPlaylistCard() {
   const [playlistUrl, setPlaylistUrl] = useState('')
-  const [importing, setImporting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
-
+  const [trackCount, setTrackCount] = useState<number | null>(null)
+  const { run, pending, error } = useAsyncAction('Failed to import playlist')
   const importPlaylist = useAction(api.spotify.importSpotifyPlaylist)
 
-  const handleImport = async () => {
-    if (!playlistUrl.trim()) return
+  const playlistUrlOrId = playlistUrl.trim()
 
-    setError(null)
-    setSuccess(null)
-    setImporting(true)
-
-    try {
-      const result = await importPlaylist({
-        playlistUrlOrId: playlistUrl.trim(),
-      })
-      setSuccess(
-        `Imported ${result.trackCount} tracks! Processing will continue in the background.`,
-      )
+  const handleImport = () =>
+    run(async () => {
+      setTrackCount(null)
+      const result = await importPlaylist({ playlistUrlOrId })
+      setTrackCount(result.trackCount)
       setPlaylistUrl('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to import playlist')
-    } finally {
-      setImporting(false)
-    }
-  }
+    })
 
   return (
     <Card>
@@ -68,18 +56,15 @@ export function ImportPlaylistCard() {
             onChange={(e) => setPlaylistUrl(e.target.value)}
             className="flex-1"
           />
-          <Button type="submit" disabled={importing || !playlistUrl.trim()}>
-            {importing ? 'Importing...' : 'Import'}
+          <Button type="submit" disabled={pending || !playlistUrlOrId}>
+            {pending ? 'Importing...' : 'Import'}
           </Button>
         </form>
-        {error && (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        )}
-        {success && (
+        <ErrorText>{error}</ErrorText>
+        {trackCount !== null && (
           <p className="text-sm text-primary" role="status">
-            {success}
+            Imported {trackCount} tracks! Processing will continue in the
+            background.
           </p>
         )}
       </CardContent>

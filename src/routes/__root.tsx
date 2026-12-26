@@ -3,7 +3,6 @@ import {
   Outlet,
   Scripts,
   createRootRouteWithContext,
-  useRouteContext,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
@@ -27,9 +26,7 @@ import type { ConvexQueryClient } from '@convex-dev/react-query'
 import type { ReactNode } from 'react'
 
 // Get auth information for SSR using available cookies
-const getAuth = createServerFn({ method: 'GET' }).handler(async () => {
-  return await getToken()
-})
+const getAuth = createServerFn({ method: 'GET' }).handler(() => getToken())
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -78,7 +75,7 @@ export const Route = createRootRouteWithContext<{
 })
 
 function RootComponent() {
-  const context = useRouteContext({ from: Route.id })
+  const context = Route.useRouteContext()
   return (
     <ConvexBetterAuthProvider
       client={context.convexQueryClient.convexClient}

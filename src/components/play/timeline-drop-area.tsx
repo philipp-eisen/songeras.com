@@ -7,124 +7,71 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDownIcon } from '@phosphor-icons/react'
-import { motion } from 'motion/react'
-import { useMemo } from 'react'
 
-import { Card, CardContent } from '@/components/ui/card'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { GameCard } from './game-card'
-import { MYSTERY_CARD_ID } from './constants'
+import { MYSTERY_CARD_ID, TIMELINE_EMPTY_SLOT_ID } from './constants'
 import { DraggableMysteryCard } from './round-timeline-card'
+import { TimelineBoard } from './timeline-board'
 import { TimelineCardWrapper } from './timeline-card-wrapper'
-import { TimelineDirectionLabel } from './timeline-direction-label'
-import { TimelineRail } from './timeline-rail'
 import type { ReactNode } from 'react'
 import type { TimelineData } from './types'
 
-const TIMELINE_EMPTY_SLOT_ID = 'timeline-empty-slot'
-
 interface TimelineDropAreaProps {
   timeline: TimelineData
-  /** Current items in the timeline (including mystery card if placed) */
+  /** Card IDs in the timeline, with the mystery card if it is placed */
   items: Array<string>
-  isActivePlayer: boolean
-  /** Whether the mystery card is currently being dragged */
+  /** Whether the mystery card is being dragged now */
   isDragging: boolean
-  /** Whether the mystery card has been placed in the timeline */
-  isCardPlaced: boolean
-  /** Disable dragging */
-  dragDisabled?: boolean
-  /** Card stack to render inside the card */
-  cardStack?: ReactNode
+  dragDisabled: boolean
+  cardStack: ReactNode
 }
 
 export function TimelineDropArea({
   timeline,
   items,
-  isActivePlayer,
   isDragging,
-  isCardPlaced,
   dragDisabled,
   cardStack,
 }: TimelineDropAreaProps) {
   const isMobile = useIsMobile()
-
-  // Create a map of card data for quick lookup
-  const cardDataMap = useMemo(() => {
-    const map = new Map<string, TimelineData['cards'][0]>()
-    for (const card of timeline.cards) {
-      map.set(card._id, card)
-    }
-    return map
-  }, [timeline.cards])
-
-  const showExternalMysteryCard = !isCardPlaced
-  const sortingStrategy = isMobile
-    ? verticalListSortingStrategy
-    : horizontalListSortingStrategy
+  const isPlaced = items.includes(MYSTERY_CARD_ID)
 
   return (
-    <SortableContext items={items} strategy={sortingStrategy}>
-      <Card
-        className={cn(
-          'overflow-visible',
-          isActivePlayer && 'border-2 border-primary',
-        )}
+    <SortableContext
+      items={items}
+      strategy={
+        isMobile ? verticalListSortingStrategy : horizontalListSortingStrategy
+      }
+    >
+      <TimelineBoard
+        cardStack={cardStack}
+        className={
+          isDragging && !isPlaced
+            ? 'rounded-md ring-1 ring-primary/30'
+            : undefined
+        }
+        initial={{ x: -100, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
       >
-        <CardContent className="overflow-visible py-3">
-          {/* Card stack inside the card */}
-          {cardStack && (
-            <div className="mb-8 flex justify-center">{cardStack}</div>
-          )}
-          <div className="overflow-hidden md:overflow-x-auto">
-            <motion.div
-              className={cn(
-                'relative',
-                // Mobile: vertical layout, cards centered
-                'flex flex-col items-center gap-3 py-2',
-                // Desktop: horizontal layout with bottom padding for year labels
-                'md:flex-row md:items-start md:justify-center md:gap-2 md:min-w-full md:w-max md:pb-16 md:pt-4 md:px-2',
-                // Subtle highlight while dragging toward the timeline
-                isDragging &&
-                  showExternalMysteryCard &&
-                  'rounded-md ring-1 ring-primary/30',
-              )}
-              initial={{ x: -100, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-            >
-              {/* Timeline rail */}
-              <TimelineRail />
-
-              <TimelineDirectionLabel direction="earlier" />
-
-              {items.length === 0 ? (
-                <TimelineEmptyDropSlot disabled={dragDisabled} />
-              ) : (
-                items.map((id) => {
-                  if (id === MYSTERY_CARD_ID) {
-                    return (
-                      <SortableMysteryCard
-                        key={id}
-                        disabled={dragDisabled}
-                        isDragging={isDragging}
-                      />
-                    )
-                  }
-
-                  const card = cardDataMap.get(id)
-                  if (!card) return null
-
-                  return <SortableTimelineCard key={id} id={id} card={card} />
-                })
-              )}
-
-              <TimelineDirectionLabel direction="later" />
-            </motion.div>
-          </div>
-        </CardContent>
-      </Card>
+        {items.length === 0 && (
+          <TimelineEmptyDropSlot disabled={dragDisabled} />
+        )}
+        {items.map((id) => {
+          if (id === MYSTERY_CARD_ID) {
+            return (
+              <SortableMysteryCard
+                key={id}
+                disabled={dragDisabled}
+                isDragging={isDragging}
+              />
+            )
+          }
+          const card = timeline.cards.find(({ _id }) => _id === id)
+          return card && <SortableTimelineCard key={id} id={id} card={card} />
+        })}
+      </TimelineBoard>
     </SortableContext>
   )
 }

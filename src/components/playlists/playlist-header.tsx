@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 
 interface PlaylistHeaderProps {
   name: string
@@ -9,9 +9,13 @@ interface PlaylistHeaderProps {
 export function PlaylistHeader({ name }: PlaylistHeaderProps) {
   return (
     <div className="flex items-center gap-3">
-      <Button variant="ghost" size="icon" render={<Link to="/playlists" />}>
+      <Link
+        to="/playlists"
+        aria-label="Back to playlists"
+        className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+      >
         <ArrowLeftIcon weight="duotone" className="size-5" />
-      </Button>
+      </Link>
       <h1 className="min-w-0 flex-1 truncate text-xl font-bold sm:text-2xl">
         {name}
       </h1>

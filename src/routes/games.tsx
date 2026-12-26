@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useMutation } from 'convex/react'
 import { useState } from 'react'
@@ -9,8 +9,10 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 import { listMyGamesQuery } from '@/lib/convex-queries'
-import { authClient } from '@/lib/auth-client'
-import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/errors'
+import { requireAuth } from '@/lib/require-auth'
+import { useCurrentUser } from '@/hooks/use-current-user'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -29,11 +31,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 
 export const Route = createFileRoute('/games')({
-  beforeLoad: ({ context }) => {
-    if (!context.isAuthenticated) {
-      throw redirect({ to: '/' })
-    }
-  },
+  beforeLoad: requireAuth,
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(listMyGamesQuery())
   },
@@ -41,25 +39,21 @@ export const Route = createFileRoute('/games')({
 })
 
 function GamesPage() {
-  const { data: session } = authClient.useSession()
+  const { isGuest } = useCurrentUser()
   const { data: games } = useSuspenseQuery(listMyGamesQuery())
   const deleteGame = useMutation(api.games.deleteGame)
-  const [deleting, setDeleting] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const handleDelete = async (gameId: Id<'games'>) => {
-    setDeleting(gameId)
+    setDeleting(true)
     try {
       await deleteGame({ gameId })
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Could not delete the game',
-      )
+      toast.error(getErrorMessage(err, 'Could not delete the game'))
     } finally {
-      setDeleting(null)
+      setDeleting(false)
     }
   }
-
-  const isGuest = session?.user.email.includes('guest.songgame.local')
 
   return (
     <section className="mx-auto max-w-4xl space-y-6 p-6">
@@ -86,9 +80,9 @@ function GamesPage() {
                 ? 'Join a game using a code or sign in to create your own.'
                 : 'Create a new game to get started.'}
             </CardDescription>
-            <Button render={<Link to="/" />}>
+            <Link to="/" className={buttonVariants()}>
               {isGuest ? 'Go to Home' : 'Create a Game'}
-            </Button>
+            </Link>
           </CardContent>
         </Card>
       ) : (
@@ -133,7 +127,7 @@ function GamesPage() {
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0"
-                            disabled={deleting !== null}
+                            disabled={deleting}
                             aria-label="Game options"
                           >
                             <DotsThreeVerticalIcon
@@ -146,10 +140,7 @@ function GamesPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
                           variant="destructive"
-                          onClick={(e) => {
-                            e.preventDefault()
-                            void handleDelete(game._id)
-                          }}
+                          onClick={() => handleDelete(game._id)}
                         >
                           <TrashIcon
                             weight="duotone"

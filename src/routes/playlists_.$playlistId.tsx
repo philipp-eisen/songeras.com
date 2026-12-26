@@ -1,26 +1,17 @@
-import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
 import { getPlaylistWithAllTracksQuery } from '@/lib/convex-queries'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { requireAuth } from '@/lib/require-auth'
+import { NoticeCard } from '@/components/notice-card'
+import { buttonVariants } from '@/components/ui/button'
 import { PlaylistHeader } from '@/components/playlists/playlist-header'
 import { PlaylistStatusSummary } from '@/components/playlists/playlist-status-summary'
 import { TrackList } from '@/components/playlists/track-list'
 import type { Id } from '../../convex/_generated/dataModel'
 
 export const Route = createFileRoute('/playlists_/$playlistId')({
-  beforeLoad: ({ context }) => {
-    if (!context.isAuthenticated) {
-      throw redirect({ to: '/' })
-    }
-  },
+  beforeLoad: requireAuth,
   loader: async ({ context, params }) => {
     await context.queryClient.ensureQueryData(
       getPlaylistWithAllTracksQuery(params.playlistId as Id<'playlists'>),
@@ -38,20 +29,18 @@ function PlaylistDetailPage() {
   if (!playlist) {
     return (
       <section className="mx-auto max-w-4xl p-4 sm:p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Playlist Not Found</CardTitle>
-            <CardDescription>
-              This playlist doesn't exist or you don't have access to it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" render={<Link to="/playlists" />}>
-              <ArrowLeftIcon weight="duotone" className="size-4" />
-              Back to Playlists
-            </Button>
-          </CardContent>
-        </Card>
+        <NoticeCard
+          title="Playlist Not Found"
+          description="This playlist doesn't exist or you don't have access to it."
+        >
+          <Link
+            to="/playlists"
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            <ArrowLeftIcon weight="duotone" className="size-4" />
+            Back to Playlists
+          </Link>
+        </NoticeCard>
       </section>
     )
   }

@@ -2,50 +2,25 @@ import { useMutation } from 'convex/react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  useActionState,
-  useMyPlayer,
-  useWrapAction,
-} from '@/stores/play-game-store'
+import { usePlayGameStore } from '@/stores/play-game-store'
 import { api } from '../../../convex/_generated/api'
-import type { GameData } from './types'
+import type { GameData, PlayerData } from './types'
 
 interface BetControlsProps {
   game: GameData
+  bettor: PlayerData
 }
 
-export function BetControls({ game }: BetControlsProps) {
-  const myPlayer = useMyPlayer()
-  const { loading, error } = useActionState()
-  const wrapAction = useWrapAction()
-
-  // Form state stays local
-  const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
-
+export function BetControls({ game, bettor }: BetControlsProps) {
+  const loading = usePlayGameStore((state) => state.action.loading)
+  const runAction = usePlayGameStore((state) => state.runAction)
   const placeBet = useMutation(api.turns.placeBet)
+  const [slot, setSlot] = useState('')
 
-  const handleBet = async () => {
-    if (selectedSlot === null || !myPlayer) return
-    try {
-      await wrapAction(async () => {
-        await placeBet({
-          gameId: game._id,
-          actingPlayerId: myPlayer._id,
-          slotIndex: selectedSlot,
-        })
-        setSelectedSlot(null)
-      })
-    } catch {
-      // Error is already handled by wrapAction
-    }
-  }
-
-  if (!myPlayer) return null
-
-  const existingBets = game.currentRound?.bets ?? []
-  const alreadyBet = existingBets.some((b) => b.bettorPlayerId === myPlayer._id)
-
-  if (alreadyBet) {
+  const hasBet = game.currentRound?.bets.some(
+    (bet) => bet.bettorPlayerId === bettor._id,
+  )
+  if (hasBet) {
     return (
       <p className="text-sm text-muted-foreground">
         You've already placed a bet this round
@@ -53,26 +28,40 @@ export function BetControls({ game }: BetControlsProps) {
     )
   }
 
+  const handleBet = () =>
+    runAction(() =>
+      placeBet({
+        gameId: game._id,
+        actingPlayerId: bettor._id,
+        slotIndex: Number(slot),
+      }),
+    )
+
   return (
-    <div className="space-y-2">
-      <Input
-        type="number"
-        min={0}
-        placeholder="Slot index to bet on"
-        value={selectedSlot ?? ''}
-        onChange={(e) =>
-          setSelectedSlot(e.target.value ? parseInt(e.target.value) : null)
-        }
-        className="w-32"
-      />
-      <Button
-        variant="secondary"
-        onClick={handleBet}
-        disabled={loading || selectedSlot === null}
-      >
-        Place Bet (1 Token)
-      </Button>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        {game.phase === 'awaitingReveal'
+          ? 'Last chance to place your bet!'
+          : 'Bet on where the card should go (costs 1 token)'}
+      </p>
+      <div className="flex gap-2">
+        <Input
+          type="number"
+          min={0}
+          aria-label="Slot index"
+          placeholder="Slot index to bet on"
+          value={slot}
+          onChange={(e) => setSlot(e.target.value)}
+          className="w-48"
+        />
+        <Button
+          variant="secondary"
+          onClick={handleBet}
+          disabled={loading || slot === ''}
+        >
+          Place Bet (1 Token)
+        </Button>
+      </div>
     </div>
   )
 }

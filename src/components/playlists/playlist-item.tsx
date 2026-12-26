@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import type { ReactNode } from 'react'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '../../../convex/_generated/api'
 
@@ -17,18 +18,32 @@ export type PlaylistData = FunctionReturnType<
   typeof api.playlists.listMine
 >[number]
 
+const spinner = (
+  <ArrowsClockwiseIcon weight="duotone" className="size-3 animate-spin" />
+)
+
+const STATUS_LABELS: Record<PlaylistData['status'], string> = {
+  importing: 'Importing',
+  processing: 'Matching',
+  ready: 'Ready',
+  failed: 'Failed',
+}
+
+const STATUS_ICONS: Record<PlaylistData['status'], ReactNode> = {
+  importing: spinner,
+  processing: spinner,
+  ready: <CheckCircleIcon weight="duotone" className="size-3 text-primary" />,
+  failed: <XCircleIcon weight="duotone" className="size-3" />,
+}
+
 interface PlaylistItemProps {
   playlist: PlaylistData
 }
 
 export function PlaylistItem({ playlist }: PlaylistItemProps) {
-  const isImporting = playlist.status === 'importing'
-  const isProcessing = playlist.status === 'processing'
-  const isReady = playlist.status === 'ready'
-  const isFailed = playlist.status === 'failed'
-
-  const processedCount = playlist.readyTracks + playlist.unmatchedTracks
-  const pendingCount = Math.max(0, playlist.totalTracks - processedCount)
+  const { status, totalTracks, readyTracks, unmatchedTracks } = playlist
+  const processedCount = readyTracks + unmatchedTracks
+  const pendingCount = Math.max(0, totalTracks - processedCount)
 
   return (
     <li>
@@ -57,115 +72,69 @@ export function PlaylistItem({ playlist }: PlaylistItemProps) {
 
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{playlist.name}</p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span>{playlist.totalTracks} tracks</span>
-                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {totalTracks} tracks
+                </p>
               </div>
 
-              {/* Status Badge */}
-              {isReady ? (
-                <Badge variant="secondary" className="shrink-0 gap-1">
-                  <CheckCircleIcon
-                    weight="duotone"
-                    className="size-3 text-primary"
-                  />
-                  Ready
-                </Badge>
-              ) : isImporting ? (
-                <Badge variant="outline" className="shrink-0 gap-1">
-                  <ArrowsClockwiseIcon
-                    weight="duotone"
-                    className="size-3 animate-spin"
-                  />
-                  Importing
-                </Badge>
-              ) : isProcessing ? (
-                <Badge variant="outline" className="shrink-0 gap-1">
-                  <ArrowsClockwiseIcon
-                    weight="duotone"
-                    className="size-3 animate-spin"
-                  />
-                  Matching
-                </Badge>
-              ) : isFailed ? (
-                <Badge variant="destructive" className="shrink-0 gap-1">
-                  <XCircleIcon weight="duotone" className="size-3" />
-                  Failed
-                </Badge>
-              ) : null}
+              <Badge
+                variant={status === 'failed' ? 'destructive' : 'outline'}
+                className="shrink-0 gap-1"
+              >
+                {STATUS_ICONS[status]}
+                {STATUS_LABELS[status]}
+              </Badge>
             </div>
 
-            {/* Import progress (only during import) */}
-            {isImporting && playlist.totalTracks > 0 ? (
+            {status === 'importing' && totalTracks > 0 && (
               <div className="mt-2 space-y-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Importing tracks…</span>
                   <span className="tabular-nums">
-                    {processedCount}/{playlist.totalTracks}
+                    {processedCount}/{totalTracks}
                   </span>
                 </div>
                 <Progress
-                  value={(processedCount / playlist.totalTracks) * 100}
+                  value={(processedCount / totalTracks) * 100}
                   className="**:data-[slot=progress-track]:h-2 **:data-[slot=progress-track]:rounded-md"
                 />
               </div>
-            ) : null}
+            )}
 
-            {/* Post-import status summary */}
-            {isProcessing ? (
+            {(status === 'processing' || status === 'ready') && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="gap-1 text-primary">
                   <CheckCircleIcon weight="duotone" className="size-3" />
-                  {playlist.readyTracks} playable
+                  {readyTracks} playable
                 </Badge>
-                {playlist.unmatchedTracks > 0 ? (
+                {unmatchedTracks > 0 && (
                   <Badge variant="outline" className="gap-1 text-warning">
                     <WarningIcon weight="duotone" className="size-3" />
-                    {playlist.unmatchedTracks} unmatched
+                    {unmatchedTracks} unmatched
                   </Badge>
-                ) : null}
-                <Badge
-                  variant="outline"
-                  className="gap-1 text-muted-foreground"
-                >
-                  <ArrowsClockwiseIcon
-                    weight="duotone"
-                    className="size-3 animate-spin"
-                  />
-                  {pendingCount} remaining
-                </Badge>
+                )}
+                {status === 'processing' && (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 text-muted-foreground"
+                  >
+                    {spinner}
+                    {pendingCount} remaining
+                  </Badge>
+                )}
               </div>
-            ) : null}
+            )}
 
-            {isReady ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {playlist.readyTracks > 0 ? (
-                  <Badge variant="outline" className="gap-1 text-primary">
-                    <CheckCircleIcon weight="duotone" className="size-3" />
-                    {playlist.readyTracks} playable
-                  </Badge>
-                ) : null}
-                {playlist.unmatchedTracks > 0 ? (
-                  <Badge variant="outline" className="gap-1 text-warning">
-                    <WarningIcon weight="duotone" className="size-3" />
-                    {playlist.unmatchedTracks} unmatched
-                  </Badge>
-                ) : null}
-              </div>
-            ) : null}
-
-            {isFailed ? (
-              <div className="mt-2">
-                <Alert variant="destructive">
-                  <XCircleIcon weight="duotone" />
-                  <AlertTitle>Import failed</AlertTitle>
-                  <AlertDescription>
-                    Try importing the playlist again. If it keeps failing,
-                    double check the playlist URL/ID.
-                  </AlertDescription>
-                </Alert>
-              </div>
-            ) : null}
+            {status === 'failed' && (
+              <Alert variant="destructive" className="mt-2">
+                <XCircleIcon weight="duotone" />
+                <AlertTitle>Import failed</AlertTitle>
+                <AlertDescription>
+                  Try importing the playlist again. If it keeps failing, double
+                  check the playlist URL/ID.
+                </AlertDescription>
+              </Alert>
+            )}
           </CardContent>
         </Card>
       </Link>

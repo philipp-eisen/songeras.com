@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import {
+  TRADE_COST,
   computeValidInsertionIndices,
   isValidSlotIndex,
 } from '../shared/game-rules'
@@ -23,8 +24,6 @@ import type { QueryCtx } from './_generated/server'
 
 type Game = Doc<'games'>
 type Round = NonNullable<Game['currentRound']>
-
-const TRADE_COST = 3
 
 const turnArgs = {
   gameId: v.id('games'),

@@ -9,21 +9,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
+import { cn, getInitials } from '@/lib/utils'
 import type { Ref } from 'react'
 import type { GameData, TimelineData } from './types'
 
 interface PlayerStatusBarProps {
   game: GameData
-  timelines?: Array<TimelineData> | null
+  timelines: Array<TimelineData>
 }
 
 export function PlayerStatusBar({ game, timelines }: PlayerStatusBarProps) {
   const { players, currentTurnSeatIndex, useTokens } = game
   const activePlayerRef = useRef<HTMLDivElement>(null)
-
-  // Sort by seatIndex to maintain consistent turn order
-  const sortedPlayers = [...players].sort((a, b) => a.seatIndex - b.seatIndex)
 
   // Auto-scroll to active player when turn changes
   useEffect(() => {
@@ -39,9 +36,9 @@ export function PlayerStatusBar({ game, timelines }: PlayerStatusBarProps) {
   return (
     <ScrollArea className="w-full">
       <div className="flex gap-2 p-2 md:gap-3">
-        {sortedPlayers.map((player) => {
+        {players.map((player) => {
           const isActive = player.seatIndex === currentTurnSeatIndex
-          const timeline = timelines?.find((t) => t.playerId === player._id)
+          const timeline = timelines.find((t) => t.playerId === player._id)
           const cardCount = timeline?.cards.length ?? 0
 
           return (
@@ -76,14 +73,6 @@ function PlayerStatusItem({
   showTokens,
   ref,
 }: PlayerStatusItemProps) {
-  // Get initials from display name
-  const initials = player.displayName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-
   return (
     <div
       ref={ref}
@@ -97,7 +86,7 @@ function PlayerStatusItem({
       )}
     >
       <Avatar size="sm">
-        <AvatarFallback>{initials}</AvatarFallback>
+        <AvatarFallback>{getInitials(player.displayName)}</AvatarFallback>
       </Avatar>
       <div className="flex flex-1 flex-col gap-0.5 overflow-hidden">
         <div className="flex items-center gap-1 truncate">

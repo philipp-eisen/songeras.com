@@ -1,9 +1,7 @@
-import { CheckIcon, CopyIcon, LinkIcon, UsersIcon } from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
 import { useMutation } from 'convex/react'
-import { motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
+import { ErrorText } from '@/components/error-text'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,9 +12,11 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { useAsyncAction } from '@/hooks/use-async-action'
 import { api } from '../../../convex/_generated/api'
+import { InvitePlayersCard } from './invite-players-card'
+import { PulsingCta } from './pulsing-cta'
 import type { GameData } from './types'
-import type { Id } from '../../../convex/_generated/dataModel'
 
 interface LobbyViewProps {
   game: GameData
@@ -32,137 +32,36 @@ export function LobbyView({ game }: LobbyViewProps) {
   const deleteGame = useMutation(api.games.deleteGame)
   const leaveGame = useMutation(api.games.leave)
 
+  const { run, pending, error } = useAsyncAction('Action failed')
   const [newPlayerName, setNewPlayerName] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [copied, setCopied] = useState(false)
 
-  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (copyTimeoutRef.current) {
-        clearTimeout(copyTimeoutRef.current)
-      }
-    }
-  }, [])
-
-  const handleCopyLink = async () => {
-    const gameUrl = `${window.location.origin}/play/${game.joinCode}`
-    try {
-      await navigator.clipboard.writeText(gameUrl)
-      setCopied(true)
-      toast.success('Link copied to clipboard')
-
-      if (copyTimeoutRef.current) {
-        clearTimeout(copyTimeoutRef.current)
-      }
-      copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000)
-    } catch {
-      toast.error('Failed to copy link')
-    }
-  }
-
-  const handleStart = async () => {
-    setError(null)
-    setLoading(true)
-    try {
-      await startGame({ gameId: game._id })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start game')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleAddPlayer = async () => {
-    if (!newPlayerName.trim()) return
-    setError(null)
-    try {
+  const handleAddPlayer = () =>
+    run(async () => {
       await addLocalPlayer({
         gameId: game._id,
         displayName: newPlayerName.trim(),
       })
       setNewPlayerName('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add player')
-    }
-  }
+    })
 
-  const handleRemovePlayer = async (playerId: Id<'gamePlayers'>) => {
-    setError(null)
-    try {
-      await removeLocalPlayer({ playerId })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove player')
-    }
-  }
-
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!confirm('Are you sure you want to delete this game?')) return
-    try {
+    return run(async () => {
       await deleteGame({ gameId: game._id })
       await navigate({ to: '/' })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete game')
-    }
+    })
   }
 
-  const handleLeave = async () => {
-    try {
+  const handleLeave = () =>
+    run(async () => {
       await leaveGame({ gameId: game._id })
       await navigate({ to: '/' })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to leave game')
-    }
-  }
+    })
 
   return (
     <div className="space-y-4">
-      {/* Invite Players Card - only for sidecars mode */}
       {game.mode === 'sidecars' && (
-        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <UsersIcon weight="duotone" className="size-5 text-primary" />
-              <CardTitle className="text-lg">Invite Players</CardTitle>
-            </div>
-            <CardDescription>
-              Share this link with friends to invite them to the game
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="text-center">
-              <p className="text-xs text-muted-foreground">Join Code</p>
-              <p className="font-mono text-2xl font-bold tracking-wider">
-                {game.joinCode}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 rounded-lg border bg-background p-2">
-              <LinkIcon
-                weight="duotone"
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-              <div className="flex-1 truncate font-mono text-sm">
-                {typeof window !== 'undefined'
-                  ? `${window.location.origin}/play/${game.joinCode}`
-                  : `/play/${game.joinCode}`}
-              </div>
-              <Button
-                onClick={handleCopyLink}
-                size="sm"
-                variant="ghost"
-                className="shrink-0"
-              >
-                {copied ? (
-                  <CheckIcon weight="duotone" className="size-4" />
-                ) : (
-                  <CopyIcon weight="duotone" className="size-4" />
-                )}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <InvitePlayersCard joinCode={game.joinCode} />
       )}
 
       <Card>
@@ -175,7 +74,6 @@ export function LobbyView({ game }: LobbyViewProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Players list */}
           <div className="space-y-2">
             <p className="text-sm font-medium">
               Players ({game.players.length})
@@ -194,7 +92,10 @@ export function LobbyView({ game }: LobbyViewProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handleRemovePlayer(player._id)}
+                    onClick={() =>
+                      run(() => removeLocalPlayer({ playerId: player._id }))
+                    }
+                    disabled={pending}
                   >
                     Remove
                   </Button>
@@ -203,61 +104,53 @@ export function LobbyView({ game }: LobbyViewProps) {
             ))}
           </div>
 
-          {/* Add player (host only mode) */}
           {isHost && game.mode === 'hostOnly' && (
-            <div className="flex gap-2">
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleAddPlayer()
+              }}
+            >
               <Input
+                aria-label="Player name"
                 placeholder="Player name"
                 value={newPlayerName}
                 onChange={(e) => setNewPlayerName(e.target.value)}
               />
-              <Button
-                onClick={handleAddPlayer}
-                disabled={!newPlayerName.trim()}
-              >
+              <Button type="submit" disabled={pending || !newPlayerName.trim()}>
                 Add
               </Button>
-            </div>
+            </form>
           )}
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <ErrorText>{error}</ErrorText>
 
-          {/* Actions */}
           <div className="flex gap-2">
             {isHost ? (
               <>
-                {!loading && game.players.length >= 1 ? (
-                  <motion.div
-                    className="rounded-lg"
-                    animate={{
-                      boxShadow: [
-                        '0 0 0 0 hsl(var(--primary) / 0.5)',
-                        '0 0 0 8px hsl(var(--primary) / 0)',
-                        '0 0 0 0 hsl(var(--primary) / 0.5)',
-                      ],
-                    }}
-                    transition={{
-                      duration: 1.5,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
-                  >
-                    <Button onClick={handleStart}>Start Game</Button>
-                  </motion.div>
-                ) : (
+                <PulsingCta>
                   <Button
-                    onClick={handleStart}
-                    disabled={loading || game.players.length < 1}
+                    onClick={() => run(() => startGame({ gameId: game._id }))}
+                    disabled={pending || game.players.length === 0}
                   >
-                    {loading ? 'Starting...' : 'Start Game'}
+                    Start Game
                   </Button>
-                )}
-                <Button variant="destructive" onClick={handleDelete}>
+                </PulsingCta>
+                <Button
+                  variant="destructive"
+                  onClick={handleDelete}
+                  disabled={pending}
+                >
                   Delete Game
                 </Button>
               </>
             ) : (
-              <Button variant="outline" onClick={handleLeave}>
+              <Button
+                variant="outline"
+                onClick={handleLeave}
+                disabled={pending}
+              >
                 Leave Game
               </Button>
             )}
@@ -265,7 +158,6 @@ export function LobbyView({ game }: LobbyViewProps) {
         </CardContent>
       </Card>
 
-      {/* Game settings preview */}
       <Card>
         <CardHeader>
           <CardTitle>Settings</CardTitle>
