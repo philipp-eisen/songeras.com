@@ -16,8 +16,9 @@ export function MysteryCardStack({
   cardsRemaining,
   disabled,
 }: MysteryCardStackProps) {
-  // Only hide if deck is empty
-  if (cardsRemaining <= 0) {
+  // `cardsRemaining` does not count the drawn card, so an active player can
+  // still have the last card to place.
+  if (cardsRemaining <= 0 && disabled) {
     return (
       <div className="flex h-40 w-28 shrink-0 items-center justify-center">
         <p className="text-center text-xs text-muted-foreground">
