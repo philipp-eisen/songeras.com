@@ -93,10 +93,6 @@ it('keeps the card year consistent after the source track changes', async () => 
     actingPlayerId: game.players[0]._id,
   })
   expect(
-    (await host.query(api.games.get, { gameId }))?.currentRound?.card
-      ?.releaseYear,
-  ).toBe(currentCard.releaseYear)
-  expect(
     (await host.query(api.timelines.getCurrentRoundCard, { gameId }))
       ?.releaseYear,
   ).toBe(currentCard.releaseYear)
@@ -106,9 +102,10 @@ describe('round resolution', () => {
   it('awards a correct placement and advances to the next player', async () => {
     const { t, host, gameId, game } = await setupGame()
     const player = game.players[0]
-    const timeline = await host.query(api.timelines.getPlayerTimeline, {
-      playerId: player._id,
+    const timelines = await host.query(api.timelines.getAllTimelines, {
+      gameId,
     })
+    const timeline = timelines?.[0]
     const round = game.currentRound
     if (!timeline || !round) throw new Error('Missing round data')
     const card = await t.run((ctx) => ctx.db.get('gameCards', round.cardId))
@@ -133,11 +130,7 @@ describe('round resolution', () => {
       }),
     ).toMatchObject({ placementCorrect: true, cardWentTo: 'activePlayer' })
     expect(
-      (
-        await host.query(api.timelines.getPlayerTimeline, {
-          playerId: player._id,
-        })
-      )?.cards,
+      (await host.query(api.timelines.getAllTimelines, { gameId }))?.[0].cards,
     ).toHaveLength(2)
     const next = await host.query(api.games.get, { gameId })
     expect(next?.phase).toBe('awaitingPlacement')

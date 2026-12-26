@@ -91,14 +91,9 @@ it('rejects actions by another user and by unauthenticated callers', async () =>
 })
 
 it('hides game data and timelines from outsiders', async () => {
-  const { host, guest, outsider, gameId, game, joinCode } = await setupGame()
+  const { host, guest, outsider, gameId, joinCode } = await setupGame()
   expect(await outsider.query(api.games.get, { gameId })).toBeNull()
   expect(await outsider.query(api.games.getByJoinCode, { joinCode })).toBeNull()
-  expect(
-    await outsider.query(api.timelines.getPlayerTimeline, {
-      playerId: game.players[0]._id,
-    }),
-  ).toBeNull()
   expect(
     await outsider.query(api.timelines.getAllTimelines, { gameId }),
   ).toBeNull()
@@ -109,9 +104,7 @@ it('hides game data and timelines from outsiders', async () => {
     await outsider.query(api.timelines.getCurrentRoundCard, { gameId }),
   ).toBeNull()
   expect(
-    await guest.query(api.timelines.getPlayerTimeline, {
-      playerId: game.players[0]._id,
-    }),
+    await guest.query(api.timelines.getAllTimelines, { gameId }),
   ).not.toBeNull()
   expect(
     await host.query(api.timelines.getCurrentRoundCard, { gameId }),

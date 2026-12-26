@@ -58,6 +58,7 @@ export function createTimelines(game: GameData): Array<TimelineData> {
           title: 'Song',
           artistNames: ['Artist'],
           releaseYear: 1990,
+          imageUrl: undefined,
         },
       ],
     },
