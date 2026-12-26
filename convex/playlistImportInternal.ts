@@ -1,5 +1,4 @@
 import { v } from 'convex/values'
-import { playlistStatusValidator } from './lib/validators'
 import { internalMutation, internalQuery } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 
@@ -37,35 +36,6 @@ export const getPendingTracks = internalQuery({
       artistNames: t.artistNames,
       isrc: t.isrc,
     }))
-  },
-})
-
-/**
- * Get playlist by ID
- */
-export const getPlaylist = internalQuery({
-  args: { playlistId: v.id('playlists') },
-  returns: v.union(
-    v.object({
-      _id: v.id('playlists'),
-      status: playlistStatusValidator,
-      totalTracks: v.number(),
-      readyTracks: v.number(),
-      unmatchedTracks: v.number(),
-    }),
-    v.null(),
-  ),
-  handler: async (ctx, args) => {
-    const playlist = await ctx.db.get('playlists', args.playlistId)
-    if (!playlist) return null
-
-    return {
-      _id: playlist._id,
-      status: playlist.status,
-      totalTracks: playlist.totalTracks,
-      readyTracks: playlist.readyTracks,
-      unmatchedTracks: playlist.unmatchedTracks,
-    }
   },
 })
 
@@ -135,38 +105,24 @@ export const updatePlaylistCounts = internalMutation({
   args: {
     playlistId: v.id('playlists'),
   },
-  returns: v.object({
-    pendingCount: v.number(),
-    readyCount: v.number(),
-    unmatchedCount: v.number(),
-  }),
+  returns: v.object({ pendingCount: v.number() }),
   handler: async (ctx, args) => {
-    // Count tracks by status
-    const allTracks = await ctx.db
+    const tracks = await ctx.db
       .query('playlistTracks')
       .withIndex('by_playlistId_and_position', (q) =>
         q.eq('playlistId', args.playlistId),
       )
       .collect()
+    const count = (status: Doc<'playlistTracks'>['status']) =>
+      tracks.filter((track) => track.status === status).length
 
-    const pendingCount = allTracks.filter((t) => t.status === 'pending').length
-    const readyCount = allTracks.filter((t) => t.status === 'ready').length
-    const unmatchedCount = allTracks.filter(
-      (t) => t.status === 'unmatched',
-    ).length
-
-    // Determine new playlist status
-    const newStatus: Doc<'playlists'>['status'] =
-      pendingCount === 0 ? 'ready' : 'processing'
-
-    // Update playlist
+    const pendingCount = count('pending')
     await ctx.db.patch('playlists', args.playlistId, {
-      status: newStatus,
-      totalTracks: allTracks.length,
-      readyTracks: readyCount,
-      unmatchedTracks: unmatchedCount,
+      status: pendingCount === 0 ? 'ready' : 'processing',
+      totalTracks: tracks.length,
+      readyTracks: count('ready'),
+      unmatchedTracks: count('unmatched'),
     })
-
-    return { pendingCount, readyCount, unmatchedCount }
+    return { pendingCount }
   },
 })

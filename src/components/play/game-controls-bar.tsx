@@ -385,7 +385,7 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
           dragDisabled={isPlacing}
           cardStack={
             <MysteryCardStack
-              key={`${canDragCard}-${game.currentRound?.card?.title ?? 'none'}`}
+              key={`${canDragCard}-${game.currentRound?.cardId}`}
               cardsRemaining={cardsRemaining}
               disabled={!canDragCard}
             />
@@ -399,7 +399,7 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
           currentCard={currentCard}
           cardStack={
             <MysteryCardStack
-              key={`${canDragCard}-${game.currentRound?.card?.title ?? 'none'}`}
+              key={`${canDragCard}-${game.currentRound?.cardId}`}
               cardsRemaining={cardsRemaining}
               disabled={!canDragCard}
             />

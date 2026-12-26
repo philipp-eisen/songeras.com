@@ -4,21 +4,12 @@ import { SpotifyApi } from '@spotify/web-api-ts-sdk'
 import { v } from 'convex/values'
 import { action, env } from './_generated/server'
 import { internal } from './_generated/api'
-import type { PlaylistedTrack } from '@spotify/web-api-ts-sdk'
+import { requireIdentity } from './lib/gameAccess'
+import { parseReleaseYear } from './lib/releaseYear'
+import type { Page, PlaylistedTrack, Track } from '@spotify/web-api-ts-sdk'
 import type { Id } from './_generated/dataModel'
 
-// ===========================================
-// Helper functions
-// ===========================================
-
-/**
- * Extract release year from Spotify's release_date string
- * Handles: "YYYY", "YYYY-MM", "YYYY-MM-DD"
- */
-function extractReleaseYear(releaseDate: string): number {
-  const year = parseInt(releaseDate.substring(0, 4), 10)
-  return isNaN(year) ? 2000 : year // Fallback to 2000 if parsing fails
-}
+const PAGE_SIZE = 50
 
 /**
  * Parse a Spotify playlist URL/ID to extract just the playlist ID
@@ -72,57 +63,32 @@ async function getClientCredentialsToken(): Promise<string> {
   return data.access_token
 }
 
-/**
- * Create an authenticated Spotify SDK instance using an access token
- */
-function createSpotifySdk(accessToken: string): SpotifyApi {
-  // Create SDK with the access token
-  return SpotifyApi.withAccessToken(env.SPOTIFY_CLIENT_ID, {
-    access_token: accessToken,
-    token_type: 'Bearer',
-    expires_in: 3600,
-    refresh_token: '',
-  })
-}
-
-/**
- * Fetch all tracks from a playlist (handles pagination)
- * Now includes external_ids for ISRC
- */
-async function fetchAllPlaylistTracks(
+/** Fetch all pages of a playlist, without local files and podcast episodes. */
+async function fetchPlaylistTracks(
   sdk: SpotifyApi,
   playlistId: string,
-): Promise<Array<PlaylistedTrack>> {
-  const tracks: Array<PlaylistedTrack> = []
-  let offset = 0
-  const limit = 50 // Max allowed by Spotify API
-
-  let hasMore = true
-  while (hasMore) {
-    const page = await sdk.playlists.getPlaylistItems(
+): Promise<Array<Track>> {
+  const items: Array<PlaylistedTrack> = []
+  let page: Page<PlaylistedTrack>
+  do {
+    page = await sdk.playlists.getPlaylistItems(
       playlistId,
-      undefined, // market
+      undefined,
       'items(track(id,name,artists(name),album(name,release_date,images),preview_url,uri,external_ids)),next,total',
-      limit as 50,
-      offset,
+      PAGE_SIZE,
+      items.length,
     )
+    items.push(...page.items)
+  } while (page.next)
 
-    tracks.push(...page.items)
-    hasMore = !!page.next
-    offset += limit
-  }
-
-  return tracks
+  return items
+    .map((item) => item.track)
+    .filter((track): track is Track => 'album' in track && Boolean(track.id))
 }
 
-// ===========================================
-// Public action: Import Spotify Playlist
-// ===========================================
-
+/** Import a public playlist. Apple Music matching continues in the background. */
 export const importSpotifyPlaylist = action({
-  args: {
-    playlistUrlOrId: v.string(),
-  },
+  args: { playlistUrlOrId: v.string() },
   returns: v.object({
     playlistId: v.id('playlists'),
     trackCount: v.number(),
@@ -131,92 +97,48 @@ export const importSpotifyPlaylist = action({
     ctx,
     args,
   ): Promise<{ playlistId: Id<'playlists'>; trackCount: number }> => {
-    // Get the current user (needed to set playlist ownership)
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) {
-      throw new Error('Not authenticated')
-    }
+    const identity = await requireIdentity(ctx)
 
-    const userId = identity.subject
-
-    // Get an app-level access token using Client Credentials flow
-    // This allows importing any public playlist without requiring user's Spotify login
-    const accessToken = await getClientCredentialsToken()
-
-    // Create authenticated Spotify SDK
-    const sdk = createSpotifySdk(accessToken)
-
-    // Parse the playlist ID from the input
+    const sdk = SpotifyApi.withAccessToken(env.SPOTIFY_CLIENT_ID, {
+      access_token: await getClientCredentialsToken(),
+      token_type: 'Bearer',
+      expires_in: 3600,
+      refresh_token: '',
+    })
     const spotifyPlaylistId = parseSpotifyPlaylistId(args.playlistUrlOrId)
-
-    // Fetch playlist metadata using SDK
-    const playlistMeta = await sdk.playlists.getPlaylist(
+    const playlist = await sdk.playlists.getPlaylist(
       spotifyPlaylistId,
-      undefined, // market
+      undefined,
       'id,name,description,images,tracks(total),snapshot_id',
     )
+    const tracks = await fetchPlaylistTracks(sdk, spotifyPlaylistId)
 
-    // Fetch all tracks using SDK (handles pagination)
-    const playlistTracks = await fetchAllPlaylistTracks(sdk, spotifyPlaylistId)
-
-    // Filter valid tracks (skip local files, episodes, and unavailable tracks)
-    const validTracks = playlistTracks.filter(
-      (item) => 'id' in item.track && item.track.id && 'album' in item.track,
-    )
-
-    // Build track data for insertion
-    const tracks = validTracks.map((item, index) => {
-      const track = item.track as {
-        id: string
-        name: string
-        artists: Array<{ name: string }>
-        album: {
-          name: string
-          release_date: string
-          images: Array<{ url: string }>
-        }
-        preview_url: string | null
-        uri: string
-        external_ids?: { isrc?: string }
-      }
-
-      return {
-        position: index,
-        title: track.name,
-        artistNames: track.artists.map((a) => a.name),
-        releaseYear: extractReleaseYear(track.album.release_date),
-        imageUrl: track.album.images[0]?.url,
-        spotifyTrackId: track.id,
-        isrc: track.external_ids?.isrc,
-      }
-    })
-
-    // Upsert the playlist and replace its tracks
     const playlistId = await ctx.runMutation(
       internal.spotifyInternal.upsertPlaylistWithTracks,
       {
-        ownerUserId: userId,
+        ownerUserId: identity.subject,
         source: 'spotify',
-        sourcePlaylistId: playlistMeta.id,
-        name: playlistMeta.name,
-        description: playlistMeta.description || undefined,
-        imageUrl: playlistMeta.images[0]?.url,
-        tracks,
+        sourcePlaylistId: playlist.id,
+        name: playlist.name,
+        description: playlist.description || undefined,
+        imageUrl: playlist.images[0]?.url,
+        tracks: tracks.map((track, position) => ({
+          position,
+          title: track.name,
+          artistNames: track.artists.map((artist) => artist.name),
+          releaseYear: parseReleaseYear(track.album.release_date),
+          imageUrl: track.album.images[0]?.url,
+          spotifyTrackId: track.id,
+          isrc: track.external_ids.isrc,
+        })),
       },
     )
-
-    // Schedule background Apple Music matching
     await ctx.scheduler.runAfter(
       0,
       internal.playlistImport.processPlaylistBatch,
-      {
-        playlistId,
-      },
+      { playlistId },
     )
 
-    return {
-      playlistId,
-      trackCount: validTracks.length,
-    }
+    return { playlistId, trackCount: tracks.length }
   },
 })

@@ -1,38 +1,52 @@
 import { v } from 'convex/values'
-import { getCardTrack, snapshotTrack } from './lib/gameCards'
 import { mutation, query } from './_generated/server'
 import {
-  gameModeValidator,
-  gamePhaseValidator,
-  playerKindValidator,
-} from './lib/validators'
-import { requireGame, requireIdentity } from './lib/gameAccess'
-import type { Doc, Id } from './_generated/dataModel'
+  findUserSeat,
+  listPlayers,
+  requireGame,
+  requireHostedLobby,
+  requireIdentity,
+} from './lib/gameAccess'
+import { snapshotTrack } from './lib/gameCards'
+import { buildGameResponse, gameResponseValidator } from './lib/gameResponse'
+import { createRound } from './lib/rounds'
+import { gameModeValidator, gamePhaseValidator } from './lib/validators'
+import type { Doc } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
-
-import type { Infer } from 'convex/values'
 
 // ===========================================
 // Helper functions
 // ===========================================
 
-/**
- * Generate a random 6-character alphanumeric join code
- */
+// Without the characters that are easy to confuse: 0, O, 1, I.
+const JOIN_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const MAX_JOIN_CODE_ATTEMPTS = 10
+const MIN_DECK_SIZE = 10
+
 function generateJoinCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // Removed ambiguous chars (0, O, 1, I)
-  let code = ''
-  for (let i = 0; i < 6; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return code
+  return Array.from({ length: 6 }, () =>
+    JOIN_CODE_CHARS.charAt(Math.floor(Math.random() * JOIN_CODE_CHARS.length)),
+  ).join('')
 }
 
-/**
- * Shuffle an array using Fisher-Yates algorithm
- */
-function shuffleArray<T>(array: Array<T>): Array<T> {
-  const shuffled = [...array]
+function findGameByJoinCode(ctx: QueryCtx, joinCode: string) {
+  return ctx.db
+    .query('games')
+    .withIndex('by_joinCode', (q) => q.eq('joinCode', joinCode.toUpperCase()))
+    .first()
+}
+
+async function createUniqueJoinCode(ctx: QueryCtx): Promise<string> {
+  for (let attempt = 0; attempt < MAX_JOIN_CODE_ATTEMPTS; attempt++) {
+    const joinCode = generateJoinCode()
+    if (!(await findGameByJoinCode(ctx, joinCode))) return joinCode
+  }
+  throw new Error('Could not generate unique join code')
+}
+
+/** Shuffle with the Fisher-Yates algorithm. */
+function shuffle<T>(items: Array<T>): Array<T> {
+  const shuffled = [...items]
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
@@ -40,23 +54,13 @@ function shuffleArray<T>(array: Array<T>): Array<T> {
   return shuffled
 }
 
-/**
- * Re-index player seats after a player is removed
- */
-async function reindexPlayerSeats(
-  ctx: MutationCtx,
-  gameId: Id<'games'>,
-): Promise<void> {
-  const players = await ctx.db
-    .query('gamePlayers')
-    .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', gameId))
-    .collect()
-
-  players.sort((a, b) => a.seatIndex - b.seatIndex)
-
-  for (let i = 0; i < players.length; i++) {
-    if (players[i].seatIndex !== i) {
-      await ctx.db.patch('gamePlayers', players[i]._id, { seatIndex: i })
+/** Remove a player and close the gap in the turn order. */
+async function removePlayer(ctx: MutationCtx, player: Doc<'gamePlayers'>) {
+  await ctx.db.delete('gamePlayers', player._id)
+  const players = await listPlayers(ctx, player.gameId)
+  for (const [seatIndex, { _id, seatIndex: oldIndex }] of players.entries()) {
+    if (oldIndex !== seatIndex) {
+      await ctx.db.patch('gamePlayers', _id, { seatIndex })
     }
   }
 }
@@ -88,41 +92,22 @@ export const create = mutation({
     joinCode: v.string(),
   }),
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx)
+    const { subject: userId, name = 'Host' } = await requireIdentity(ctx)
 
-    const userId = identity.subject
-    const userName = identity.name ?? 'Host'
-
-    // Verify the playlist exists and belongs to the user
     const playlist = await ctx.db.get('playlists', args.playlistId)
     if (!playlist || playlist.ownerUserId !== userId) {
       throw new Error('Playlist not found or not owned by you')
     }
 
-    // Generate a unique join code
-    let joinCode = generateJoinCode()
-    let attempts = 0
-    while (attempts < 10) {
-      const existing = await ctx.db
-        .query('games')
-        .withIndex('by_joinCode', (q) => q.eq('joinCode', joinCode))
-        .first()
-      if (!existing) break
-      joinCode = generateJoinCode()
-      attempts++
-    }
-    if (attempts >= 10) {
-      throw new Error('Could not generate unique join code')
-    }
-
-    // Create the game
+    const joinCode = await createUniqueJoinCode(ctx)
+    const startingTokens = args.startingTokens ?? 2
     const gameId = await ctx.db.insert('games', {
       hostUserId: userId,
       joinCode,
       mode: args.mode,
       playlistId: args.playlistId,
       useTokens: args.useTokens ?? true,
-      startingTokens: args.startingTokens ?? 2,
+      startingTokens,
       maxTokens: args.maxTokens ?? 5,
       winCondition: args.winCondition ?? 10,
       phase: 'lobby',
@@ -130,34 +115,17 @@ export const create = mutation({
       createdAt: Date.now(),
     })
 
-    // Create player seats
-    if (args.mode === 'hostOnly') {
-      // For host-only mode, create local seats from the provided names
-      const names =
-        args.playerNames && args.playerNames.length > 0
-          ? args.playerNames
-          : [userName]
-
-      for (let i = 0; i < names.length; i++) {
-        await ctx.db.insert('gamePlayers', {
-          gameId,
-          seatIndex: i,
-          displayName: names[i],
-          kind: 'local',
-          tokenBalance: args.startingTokens ?? 2,
-          isHostSeat: i === 0,
-        })
-      }
-    } else {
-      // For sidecars mode, create a user seat for the host
+    const isLocal = args.mode === 'hostOnly'
+    const names =
+      isLocal && args.playerNames?.length ? args.playerNames : [name]
+    for (const [seatIndex, displayName] of names.entries()) {
       await ctx.db.insert('gamePlayers', {
         gameId,
-        seatIndex: 0,
-        displayName: userName,
-        kind: 'user',
-        userId,
-        tokenBalance: args.startingTokens ?? 2,
-        isHostSeat: true,
+        seatIndex,
+        displayName,
+        ...(isLocal ? { kind: 'local' } : { kind: 'user', userId }),
+        tokenBalance: startingTokens,
+        isHostSeat: seatIndex === 0,
       })
     }
 
@@ -175,38 +143,20 @@ export const addLocalPlayer = mutation({
   },
   returns: v.id('gamePlayers'),
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx)
-
-    const game = await requireGame(ctx, args.gameId)
-
-    if (game.hostUserId !== identity.subject) {
-      throw new Error('Only the host can add local players')
-    }
-
+    const game = await requireHostedLobby(ctx, args.gameId, 'add local players')
     if (game.mode !== 'hostOnly') {
       throw new Error('Cannot add local players in sidecars mode')
     }
 
-    if (game.phase !== 'lobby') {
-      throw new Error('Can only add players in lobby phase')
-    }
-
-    // Get current player count
-    const players = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
-      .collect()
-
-    const playerId = await ctx.db.insert('gamePlayers', {
-      gameId: args.gameId,
+    const players = await listPlayers(ctx, game._id)
+    return ctx.db.insert('gamePlayers', {
+      gameId: game._id,
       seatIndex: players.length,
       displayName: args.displayName,
       kind: 'local',
       tokenBalance: game.startingTokens,
       isHostSeat: false,
     })
-
-    return playerId
   },
 })
 
@@ -219,38 +169,16 @@ export const removeLocalPlayer = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx)
-
     const player = await ctx.db.get('gamePlayers', args.playerId)
-    if (!player) {
-      throw new Error('Player not found')
-    }
+    if (!player) throw new Error('Player not found')
 
-    const game = await ctx.db.get('games', player.gameId)
-    if (!game) {
-      throw new Error('Game not found')
-    }
-
-    if (game.hostUserId !== identity.subject) {
-      throw new Error('Only the host can remove players')
-    }
-
+    const game = await requireHostedLobby(ctx, player.gameId, 'remove players')
     if (game.mode !== 'hostOnly') {
       throw new Error('Cannot remove local players in sidecars mode')
     }
+    if (player.isHostSeat) throw new Error('Cannot remove the host seat')
 
-    if (game.phase !== 'lobby') {
-      throw new Error('Can only remove players in lobby phase')
-    }
-
-    if (player.isHostSeat) {
-      throw new Error('Cannot remove the host seat')
-    }
-
-    // Delete the player and re-index seats
-    await ctx.db.delete('gamePlayers', args.playerId)
-    await reindexPlayerSeats(ctx, player.gameId)
-
+    await removePlayer(ctx, player)
     return null
   },
 })
@@ -268,63 +196,29 @@ export const joinByCode = mutation({
     playerId: v.id('gamePlayers'),
   }),
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) {
-      throw new Error('Not authenticated. Please sign in or continue as guest.')
-    }
-
+    const identity = await requireIdentity(ctx)
     const userId = identity.subject
-    const userName = args.displayName ?? identity.name ?? 'Player'
 
-    // Find the game by join code
-    const game = await ctx.db
-      .query('games')
-      .withIndex('by_joinCode', (q) =>
-        q.eq('joinCode', args.joinCode.toUpperCase()),
-      )
-      .first()
-
-    if (!game) {
-      throw new Error('Game not found. Check the join code.')
-    }
-
+    const game = await findGameByJoinCode(ctx, args.joinCode)
+    if (!game) throw new Error('Game not found. Check the join code.')
     if (game.mode !== 'sidecars') {
       throw new Error('This game does not accept remote players')
     }
+    if (game.phase !== 'lobby') throw new Error('Game has already started')
 
-    if (game.phase !== 'lobby') {
-      throw new Error('Game has already started')
-    }
+    const existingSeat = await findUserSeat(ctx, game._id, userId)
+    if (existingSeat) return { gameId: game._id, playerId: existingSeat._id }
 
-    // Check if user is already in the game
-    const existingPlayer = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_userId', (q) =>
-        q.eq('gameId', game._id).eq('userId', userId),
-      )
-      .first()
-
-    if (existingPlayer) {
-      return { gameId: game._id, playerId: existingPlayer._id }
-    }
-
-    // Get current player count
-    const players = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
-      .collect()
-
-    // Create user seat
+    const players = await listPlayers(ctx, game._id)
     const playerId = await ctx.db.insert('gamePlayers', {
       gameId: game._id,
       seatIndex: players.length,
-      displayName: userName,
+      displayName: args.displayName ?? identity.name ?? 'Player',
       kind: 'user',
       userId,
       tokenBalance: game.startingTokens,
       isHostSeat: false,
     })
-
     return { gameId: game._id, playerId }
   },
 })
@@ -339,33 +233,18 @@ export const leave = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
-
     const game = await requireGame(ctx, args.gameId)
-
     if (game.phase !== 'lobby') {
       throw new Error('Cannot leave after game has started')
     }
 
-    // Find the player's seat
-    const player = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_userId', (q) =>
-        q.eq('gameId', args.gameId).eq('userId', identity.subject),
-      )
-      .first()
-
-    if (!player) {
-      throw new Error('You are not in this game')
-    }
-
+    const player = await findUserSeat(ctx, game._id, identity.subject)
+    if (!player) throw new Error('You are not in this game')
     if (player.isHostSeat) {
       throw new Error('Host cannot leave. Delete the game instead.')
     }
 
-    // Delete the player and re-index seats
-    await ctx.db.delete('gamePlayers', player._id)
-    await reindexPlayerSeats(ctx, args.gameId)
-
+    await removePlayer(ctx, player)
     return null
   },
 })
@@ -379,31 +258,11 @@ export const deleteGame = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx)
-
-    const game = await requireGame(ctx, args.gameId)
-
-    if (game.hostUserId !== identity.subject) {
-      throw new Error('Only the host can delete the game')
-    }
-
-    if (game.phase !== 'lobby') {
-      throw new Error('Cannot delete a game that has started')
-    }
-
-    // Delete all players
-    const players = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
-      .collect()
-
-    for (const player of players) {
+    const game = await requireHostedLobby(ctx, args.gameId, 'delete the game')
+    for (const player of await listPlayers(ctx, game._id)) {
       await ctx.db.delete('gamePlayers', player._id)
     }
-
-    // Delete the game
-    await ctx.db.delete('games', args.gameId)
-
+    await ctx.db.delete('games', game._id)
     return null
   },
 })
@@ -424,126 +283,78 @@ export const start = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx)
+    const game = await requireHostedLobby(ctx, args.gameId, 'start the game')
 
-    const game = await requireGame(ctx, args.gameId)
-
-    if (game.hostUserId !== identity.subject) {
-      throw new Error('Only the host can start the game')
-    }
-
-    if (game.phase !== 'lobby') {
-      throw new Error('Game has already started')
-    }
-
-    // Verify playlist is ready
     const playlist = await ctx.db.get('playlists', game.playlistId)
-    if (!playlist) {
-      throw new Error('Playlist not found')
-    }
-
+    if (!playlist) throw new Error('Playlist not found')
     if (playlist.status !== 'ready') {
       throw new Error(
         'Playlist is still processing. Please wait until all tracks are matched.',
       )
     }
 
-    // Get all players
-    const players = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
-      .collect()
-
-    if (players.length < 1) {
+    const players = await listPlayers(ctx, game._id)
+    if (players.length === 0) {
       throw new Error('Need at least 1 player to start')
     }
 
-    // Sort by seat index
-    players.sort((a, b) => a.seatIndex - b.seatIndex)
-
-    // Get ready tracks from playlist
     const readyTracks = await ctx.db
       .query('playlistTracks')
       .withIndex('by_playlistId_and_status', (q) =>
         q.eq('playlistId', game.playlistId).eq('status', 'ready'),
       )
       .collect()
-
-    if (readyTracks.length < players.length + 10) {
-      throw new Error(
-        `Playlist needs at least ${players.length + 10} ready tracks for a good game (has ${readyTracks.length})`,
-      )
-    }
-
-    // Build track data with release years (filter out tracks without releaseYear)
-    const trackData = readyTracks.flatMap((track) =>
+    const cards = readyTracks.flatMap((track) =>
       track.releaseYear === undefined
         ? []
         : [
             {
+              gameId: game._id,
               trackId: track._id,
-              releaseYear: track.releaseYear,
               trackSnapshot: snapshotTrack(track),
+              releaseYear: track.releaseYear,
             },
           ],
     )
-
-    if (trackData.length < players.length + 10) {
-      throw new Error(`Not enough tracks with release years for a good game`)
+    const minCards = players.length + MIN_DECK_SIZE
+    if (cards.length < minCards) {
+      throw new Error(
+        `Playlist needs at least ${minCards} ready tracks with a release year (has ${cards.length})`,
+      )
     }
 
-    // Shuffle the tracks
-    const shuffledTracks = shuffleArray(trackData)
+    const shuffled = shuffle(cards)
+    const startingCards = shuffled.slice(0, players.length)
+    const [firstCard, ...deck] = shuffled.slice(players.length)
 
-    // Create gameCards in shuffled order
-    const gameCardIds: Array<Id<'gameCards'>> = []
-    for (let i = 0; i < shuffledTracks.length; i++) {
+    for (const [i, card] of startingCards.entries()) {
+      const playerId = players[i]._id
       const cardId = await ctx.db.insert('gameCards', {
-        gameId: args.gameId,
-        trackId: shuffledTracks[i].trackId,
-        trackSnapshot: shuffledTracks[i].trackSnapshot,
-        releaseYear: shuffledTracks[i].releaseYear,
-        state:
-          i < players.length
-            ? 'timeline'
-            : i === players.length
-              ? 'inRound'
-              : 'deck',
-        ownerPlayerId: i < players.length ? players[i]._id : undefined,
-        deckOrder: i > players.length ? i - players.length - 1 : undefined,
+        ...card,
+        state: 'timeline',
+        ownerPlayerId: playerId,
       })
-      gameCardIds.push(cardId)
-    }
-
-    // Deal 1 starting card to each player's timeline
-    for (let i = 0; i < players.length; i++) {
-      const cardId = gameCardIds[i]
-
-      // Create timeline entry
       await ctx.db.insert('timelineEntries', {
-        gameId: args.gameId,
-        playerId: players[i]._id,
+        gameId: game._id,
+        playerId,
         cardId,
         position: 0,
       })
     }
+    const firstCardId = await ctx.db.insert('gameCards', {
+      ...firstCard,
+      state: 'inRound',
+    })
+    for (const [deckOrder, card] of deck.entries()) {
+      await ctx.db.insert('gameCards', { ...card, state: 'deck', deckOrder })
+    }
 
-    const firstRoundCardId = gameCardIds[players.length]
-
-    // Update game state with first round already set up
-    await ctx.db.patch('games', args.gameId, {
+    await ctx.db.patch('games', game._id, {
       phase: 'awaitingPlacement',
       currentTurnSeatIndex: 0,
       startedAt: Date.now(),
-      currentRound: {
-        cardId: firstRoundCardId,
-        activePlayerId: players[0]._id,
-        placementIndex: undefined,
-        bets: [],
-        tokenClaimers: [],
-      },
+      currentRound: createRound(firstCardId, players[0]._id),
     })
-
     return null
   },
 })
@@ -551,174 +362,6 @@ export const start = mutation({
 // ===========================================
 // Game Queries
 // ===========================================
-
-// Shared return type validator for game queries
-const gameResponseValidator = v.object({
-  _id: v.id('games'),
-  hostUserId: v.string(),
-  isCurrentUserHost: v.boolean(),
-  joinCode: v.string(),
-  mode: gameModeValidator,
-  playlistId: v.id('playlists'),
-  playlistName: v.optional(v.string()),
-  useTokens: v.boolean(),
-  startingTokens: v.number(),
-  maxTokens: v.number(),
-  winCondition: v.number(),
-  phase: gamePhaseValidator,
-  currentTurnSeatIndex: v.number(),
-  winnerId: v.optional(v.id('gamePlayers')),
-  createdAt: v.number(),
-  startedAt: v.optional(v.number()),
-  finishedAt: v.optional(v.number()),
-  players: v.array(
-    v.object({
-      _id: v.id('gamePlayers'),
-      seatIndex: v.number(),
-      displayName: v.string(),
-      kind: playerKindValidator,
-      userId: v.optional(v.string()),
-      tokenBalance: v.number(),
-      isHostSeat: v.boolean(),
-      isCurrentUser: v.boolean(),
-    }),
-  ),
-  currentRound: v.optional(
-    v.object({
-      cardId: v.id('gameCards'),
-      activePlayerId: v.id('gamePlayers'),
-      placementIndex: v.optional(v.number()),
-      bets: v.array(
-        v.object({
-          bettorPlayerId: v.id('gamePlayers'),
-          slotIndex: v.number(),
-        }),
-      ),
-      tokenClaimers: v.array(v.id('gamePlayers')),
-      card: v.optional(
-        v.object({
-          _id: v.id('gameCards'),
-          title: v.string(),
-          artistNames: v.array(v.string()),
-          releaseYear: v.number(),
-          imageUrl: v.optional(v.string()),
-        }),
-      ),
-    }),
-  ),
-  deckRemaining: v.number(),
-})
-
-// Type for current round info
-type CurrentRoundInfo = NonNullable<
-  Infer<typeof gameResponseValidator>['currentRound']
->
-
-/**
- * Helper to build game response data from a game document.
- * Used by both `get` and `getByJoinCode` queries.
- */
-async function buildGameResponse(
-  ctx: QueryCtx,
-  game: Doc<'games'>,
-  identity: { subject: string },
-) {
-  // Get playlist name
-  const playlist = await ctx.db.get('playlists', game.playlistId)
-
-  // Get all players
-  const players = await ctx.db
-    .query('gamePlayers')
-    .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
-    .collect()
-
-  players.sort((a, b) => a.seatIndex - b.seatIndex)
-
-  // Check if the current user is the host or a player
-  const isHost = game.hostUserId === identity.subject
-  const isPlayer = players.some(
-    (p) => p.kind === 'user' && p.userId === identity.subject,
-  )
-
-  // For host-only mode, host can always see everything
-  // For sidecars mode, need to be host or a player
-  if (!isHost && !isPlayer) {
-    return null
-  }
-
-  // Count remaining deck cards
-  const deckCards = await ctx.db
-    .query('gameCards')
-    .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
-      q.eq('gameId', game._id).eq('state', 'deck'),
-    )
-    .collect()
-
-  // Build current round info
-  let currentRound: CurrentRoundInfo | undefined = undefined
-
-  if (game.currentRound) {
-    currentRound = {
-      cardId: game.currentRound.cardId,
-      activePlayerId: game.currentRound.activePlayerId,
-      placementIndex: game.currentRound.placementIndex,
-      bets: game.currentRound.bets.map((b) => ({
-        bettorPlayerId: b.bettorPlayerId,
-        slotIndex: b.slotIndex,
-      })),
-      tokenClaimers: game.currentRound.tokenClaimers,
-    }
-
-    // Only show card details after reveal
-    if (game.phase === 'revealed') {
-      const card = await ctx.db.get('gameCards', game.currentRound.cardId)
-      if (card) {
-        const track = await getCardTrack(ctx, card)
-        if (track) {
-          currentRound.card = {
-            _id: card._id,
-            title: track.title,
-            artistNames: track.artistNames,
-            releaseYear: card.releaseYear,
-            imageUrl: track.imageUrl,
-          }
-        }
-      }
-    }
-  }
-
-  return {
-    _id: game._id,
-    hostUserId: game.hostUserId,
-    isCurrentUserHost: isHost,
-    joinCode: game.joinCode,
-    mode: game.mode,
-    playlistId: game.playlistId,
-    playlistName: playlist?.name,
-    useTokens: game.useTokens,
-    startingTokens: game.startingTokens,
-    maxTokens: game.maxTokens,
-    winCondition: game.winCondition,
-    phase: game.phase,
-    currentTurnSeatIndex: game.currentTurnSeatIndex,
-    winnerId: game.winnerId,
-    createdAt: game.createdAt,
-    startedAt: game.startedAt,
-    finishedAt: game.finishedAt,
-    players: players.map((p) => ({
-      _id: p._id,
-      seatIndex: p.seatIndex,
-      displayName: p.displayName,
-      kind: p.kind,
-      userId: p.userId,
-      tokenBalance: p.tokenBalance,
-      isHostSeat: p.isHostSeat,
-      isCurrentUser: p.kind === 'user' && p.userId === identity.subject,
-    })),
-    currentRound,
-    deckRemaining: deckCards.length,
-  }
-}
 
 /**
  * Get game by join code (for players in the game)
@@ -728,23 +371,9 @@ export const getByJoinCode = query({
   returns: v.union(gameResponseValidator, v.null()),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity()
-    if (!identity) {
-      return null
-    }
-
-    // Find game by join code
-    const game = await ctx.db
-      .query('games')
-      .withIndex('by_joinCode', (q) =>
-        q.eq('joinCode', args.joinCode.toUpperCase()),
-      )
-      .first()
-
-    if (!game) {
-      return null
-    }
-
-    return buildGameResponse(ctx, game, identity)
+    if (!identity) return null
+    const game = await findGameByJoinCode(ctx, args.joinCode)
+    return game && buildGameResponse(ctx, game, identity.subject)
   },
 })
 
@@ -756,16 +385,9 @@ export const get = query({
   returns: v.union(gameResponseValidator, v.null()),
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity()
-    if (!identity) {
-      return null
-    }
-
+    if (!identity) return null
     const game = await ctx.db.get('games', args.gameId)
-    if (!game) {
-      return null
-    }
-
-    return buildGameResponse(ctx, game, identity)
+    return game && buildGameResponse(ctx, game, identity.subject)
   },
 })
 
@@ -788,37 +410,28 @@ export const listMine = query({
   ),
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity()
-    if (!identity) {
-      return []
-    }
+    if (!identity) return []
+    const userId = identity.subject
 
-    // Get games where user is host
     const hostedGames = await ctx.db
       .query('games')
-      .withIndex('by_hostUserId', (q) => q.eq('hostUserId', identity.subject))
+      .withIndex('by_hostUserId', (q) => q.eq('hostUserId', userId))
       .collect()
-
-    // Get games where user is a player (but not host)
-    const playerSeats = await ctx.db
+    const seats = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_userId', (q) => q.eq('userId', identity.subject))
+      .withIndex('by_userId', (q) => q.eq('userId', userId))
       .collect()
+    const seatGames = await Promise.all(
+      seats.map((seat) => ctx.db.get('games', seat.gameId)),
+    )
+    const joinedGames = seatGames
+      .filter((game) => game !== null)
+      .filter((game) => game.hostUserId !== userId)
 
-    const games = new Map(hostedGames.map((game) => [game._id, game]))
-    for (const gameId of new Set(playerSeats.map((player) => player.gameId))) {
-      if (games.has(gameId)) continue
-      const game = await ctx.db.get('games', gameId)
-      if (game) games.set(gameId, game)
-    }
-
-    const result = await Promise.all(
-      Array.from(games.values(), async (game) => {
+    const games = await Promise.all(
+      [...hostedGames, ...joinedGames].map(async (game) => {
         const playlist = await ctx.db.get('playlists', game.playlistId)
-        const players = await ctx.db
-          .query('gamePlayers')
-          .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
-          .collect()
-
+        const players = await listPlayers(ctx, game._id)
         return {
           _id: game._id,
           joinCode: game.joinCode,
@@ -827,14 +440,10 @@ export const listMine = query({
           playlistName: playlist?.name,
           playerCount: players.length,
           createdAt: game.createdAt,
-          isHost: game.hostUserId === identity.subject,
+          isHost: game.hostUserId === userId,
         }
       }),
     )
-
-    // Sort by creation date (newest first)
-    result.sort((a, b) => b.createdAt - a.createdAt)
-
-    return result
+    return games.sort((a, b) => b.createdAt - a.createdAt)
   },
 })

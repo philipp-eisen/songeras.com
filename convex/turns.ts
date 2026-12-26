@@ -1,480 +1,243 @@
 import { v } from 'convex/values'
 import {
   computeValidInsertionIndices,
-  findCorrectInsertionIndex,
   isValidSlotIndex,
 } from '../shared/game-rules'
 import { mutation } from './_generated/server'
 import {
+  listPlayers,
   requireGame,
   requireIdentity,
   verifyCanActForPlayer,
 } from './lib/gameAccess'
+import {
+  addToTimeline,
+  changeTokens,
+  finishGame,
+  getNextCard,
+  getTimelineCards,
+  startRound,
+} from './lib/rounds'
 import type { Doc, Id } from './_generated/dataModel'
-import type { MutationCtx } from './_generated/server'
-
-// ===========================================
-// Types
-// ===========================================
+import type { QueryCtx } from './_generated/server'
 
 type Game = Doc<'games'>
-type GameCard = Doc<'gameCards'>
-type TimelineEntry = Doc<'timelineEntries'>
+type Round = NonNullable<Game['currentRound']>
+
+const TRADE_COST = 3
+
+const turnArgs = {
+  gameId: v.id('games'),
+  actingPlayerId: v.id('gamePlayers'),
+}
 
 // ===========================================
-// Timeline helpers
+// Guards
 // ===========================================
 
-/**
- * Get a player's timeline cards in order, with their release years
- */
-async function getPlayerTimeline(
-  ctx: MutationCtx,
-  playerId: Id<'gamePlayers'>,
-): Promise<Array<{ entry: TimelineEntry; card: GameCard }>> {
-  const entries = await ctx.db
-    .query('timelineEntries')
-    .withIndex('by_playerId_and_position', (q) => q.eq('playerId', playerId))
-    .collect()
-
-  const result: Array<{ entry: TimelineEntry; card: GameCard }> = []
-  for (const entry of entries) {
-    const card = await ctx.db.get('gameCards', entry.cardId)
-    if (card) {
-      result.push({ entry, card })
-    }
+function requireRound(
+  game: Game,
+  action: string,
+  phases: Array<Game['phase']>,
+): Round {
+  if (!phases.includes(game.phase)) {
+    throw new Error(`Cannot ${action} in current phase`)
   }
-
-  return result
+  if (!game.currentRound) throw new Error('No active round')
+  return game.currentRound
 }
 
-/**
- * Insert a card into a player's timeline at the given position
- */
-async function insertCardIntoTimeline(
-  ctx: MutationCtx,
-  gameId: Id<'games'>,
-  playerId: Id<'gamePlayers'>,
-  cardId: Id<'gameCards'>,
-  insertIndex: number,
-): Promise<void> {
-  // Get current timeline
-  const entries = await ctx.db
-    .query('timelineEntries')
-    .withIndex('by_playerId_and_position', (q) => q.eq('playerId', playerId))
-    .collect()
-
-  // Shift entries at and after insertIndex
-  for (const entry of entries) {
-    if (entry.position >= insertIndex) {
-      await ctx.db.patch('timelineEntries', entry._id, {
-        position: entry.position + 1,
-      })
-    }
+function requireTokensEnabled(game: Game) {
+  if (!game.useTokens) {
+    throw new Error('Tokens are not enabled for this game')
   }
-
-  // Insert the new entry
-  await ctx.db.insert('timelineEntries', {
-    gameId,
-    playerId,
-    cardId,
-    position: insertIndex,
-  })
-
-  // Update card state
-  await ctx.db.patch('gameCards', cardId, {
-    state: 'timeline',
-    ownerPlayerId: playerId,
-    deckOrder: undefined,
-  })
 }
 
-/**
- * Draw the next card from the deck
- * Cards are drawn in ascending deckOrder to maintain deterministic shuffling
- */
-async function drawNextCard(
-  ctx: MutationCtx,
-  gameId: Id<'games'>,
-): Promise<GameCard | null> {
-  const nextCard = await ctx.db
-    .query('gameCards')
-    .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
-      q.eq('gameId', gameId).eq('state', 'deck').gt('deckOrder', undefined),
-    )
-    .first()
-
-  // Legacy cards without an order come after all ordered cards.
-  return (
-    nextCard ??
-    ctx.db
-      .query('gameCards')
-      .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
-        q.eq('gameId', gameId).eq('state', 'deck').eq('deckOrder', undefined),
-      )
-      .first()
-  )
+async function requireActingPlayer(
+  ctx: QueryCtx,
+  game: Game,
+  playerId: Id<'gamePlayers'>,
+) {
+  const player = await ctx.db.get('gamePlayers', playerId)
+  if (!player) throw new Error('Player not found')
+  await verifyCanActForPlayer(ctx, game, player)
+  return player
 }
 
-/**
- * Advance to the next player's turn
- */
-async function advanceTurn(ctx: MutationCtx, game: Game): Promise<number> {
-  const players = await ctx.db
-    .query('gamePlayers')
-    .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
-    .collect()
+function requireActivePlayer(
+  ctx: QueryCtx,
+  game: Game,
+  round: Round,
+  playerId: Id<'gamePlayers'>,
+) {
+  if (playerId !== round.activePlayerId) throw new Error('Not your turn')
+  return requireActingPlayer(ctx, game, playerId)
+}
 
-  const nextSeatIndex = (game.currentTurnSeatIndex + 1) % players.length
-  return nextSeatIndex
+/** The host can move any round forward, not only their own. */
+async function requireHostOrActivePlayer(
+  ctx: QueryCtx,
+  game: Game,
+  round: Round,
+) {
+  const identity = await requireIdentity(ctx)
+  const activePlayer = await ctx.db.get('gamePlayers', round.activePlayerId)
+  if (!activePlayer) throw new Error('Active player not found')
+  if (game.hostUserId !== identity.subject) {
+    await verifyCanActForPlayer(ctx, game, activePlayer)
+  }
+  return activePlayer
 }
 
 // ===========================================
 // Turn Mutations
 // ===========================================
 
-/**
- * Skip the current round (costs 1 token)
- * Discards current card and draws a new one
- */
+/** Discard the current card and draw a new one. Costs 1 token. */
 export const skipRound = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-  },
+  args: turnArgs,
   returns: v.null(),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
+    requireTokensEnabled(game)
+    const round = requireRound(game, 'skip', ['awaitingPlacement'])
+    const player = await requireActivePlayer(
+      ctx,
+      game,
+      round,
+      args.actingPlayerId,
+    )
+    if (player.tokenBalance < 1) throw new Error('Not enough tokens to skip')
 
-    if (!game.useTokens) {
-      throw new Error('Tokens are not enabled for this game')
-    }
-
-    if (game.phase !== 'awaitingPlacement') {
-      throw new Error('Cannot skip in current phase')
-    }
-
-    if (!game.currentRound) {
-      throw new Error('No active round')
-    }
-
-    const activePlayer = await ctx.db.get('gamePlayers', args.actingPlayerId)
-    if (
-      !activePlayer ||
-      activePlayer._id !== game.currentRound.activePlayerId
-    ) {
-      throw new Error('Not your turn')
-    }
-
-    await verifyCanActForPlayer(ctx, game, activePlayer)
-
-    if (activePlayer.tokenBalance < 1) {
-      throw new Error('Not enough tokens to skip')
-    }
-
-    // Deduct token
-    await ctx.db.patch('gamePlayers', activePlayer._id, {
-      tokenBalance: activePlayer.tokenBalance - 1,
-    })
-
-    // Discard current card
-    await ctx.db.patch('gameCards', game.currentRound.cardId, {
-      state: 'discarded',
-    })
-
-    // Draw new card
-    const newCard = await drawNextCard(ctx, game._id)
-    if (!newCard) {
-      // No more cards - end game
-      await ctx.db.patch('games', args.gameId, {
-        phase: 'finished',
-        finishedAt: Date.now(),
-      })
-      return null
-    }
-
-    // Update new card state
-    await ctx.db.patch('gameCards', newCard._id, {
-      state: 'inRound',
-      deckOrder: undefined,
-    })
-
-    // Update round with new card (keep same active player, clear bets)
-    await ctx.db.patch('games', args.gameId, {
-      currentRound: {
-        cardId: newCard._id,
-        activePlayerId: activePlayer._id,
-        placementIndex: undefined,
-        bets: [],
-        tokenClaimers: [],
-      },
-    })
-
+    await changeTokens(ctx, player, -1)
+    await ctx.db.patch('gameCards', round.cardId, { state: 'discarded' })
+    await startRound(ctx, game, player)
     return null
   },
 })
 
-/**
- * Place the current card on the active player's timeline
- * Can also be used during awaitingReveal to reposition before reveal
- */
+/** Place the current card, or move it again before the reveal. */
 export const placeCard = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-    insertIndex: v.number(),
-  },
+  args: { ...turnArgs, insertIndex: v.number() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
+    const round = requireRound(game, 'place card', [
+      'awaitingPlacement',
+      'awaitingReveal',
+    ])
+    const player = await requireActivePlayer(
+      ctx,
+      game,
+      round,
+      args.actingPlayerId,
+    )
 
-    // Allow placement during both awaitingPlacement and awaitingReveal (for repositioning)
-    if (game.phase !== 'awaitingPlacement' && game.phase !== 'awaitingReveal') {
-      throw new Error('Cannot place card in current phase')
-    }
-
-    if (!game.currentRound) {
-      throw new Error('No active round')
-    }
-
-    const activePlayer = await ctx.db.get('gamePlayers', args.actingPlayerId)
-    if (
-      !activePlayer ||
-      activePlayer._id !== game.currentRound.activePlayerId
-    ) {
-      throw new Error('Not your turn')
-    }
-
-    await verifyCanActForPlayer(ctx, game, activePlayer)
-
-    // Validate insert index is within bounds
-    const timeline = await getPlayerTimeline(ctx, activePlayer._id)
+    const timeline = await getTimelineCards(ctx, player._id)
     if (!isValidSlotIndex(args.insertIndex, timeline.length)) {
       throw new Error('Invalid insertion index')
     }
 
-    // Store placement and move to reveal phase
-    await ctx.db.patch('games', args.gameId, {
+    await ctx.db.patch('games', game._id, {
       phase: 'awaitingReveal',
-      currentRound: {
-        ...game.currentRound,
-        placementIndex: args.insertIndex,
-      },
+      currentRound: { ...round, placementIndex: args.insertIndex },
     })
-
     return null
   },
 })
 
-/**
- * Place a bet that the active player placed the card incorrectly
- * (costs 1 token)
- */
+/** Bet on the slot where the card belongs. Costs 1 token. */
 export const placeBet = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-    slotIndex: v.number(),
-  },
+  args: { ...turnArgs, slotIndex: v.number() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
+    requireTokensEnabled(game)
+    const round = requireRound(game, 'bet', [
+      'awaitingPlacement',
+      'awaitingReveal',
+    ])
+    const bettor = await requireActingPlayer(ctx, game, args.actingPlayerId)
 
-    if (!game.useTokens) {
-      throw new Error('Tokens are not enabled for this game')
-    }
-
-    // Can bet during placement or before reveal
-    if (game.phase !== 'awaitingPlacement' && game.phase !== 'awaitingReveal') {
-      throw new Error('Cannot bet in current phase')
-    }
-
-    if (!game.currentRound) {
-      throw new Error('No active round')
-    }
-
-    const bettorPlayer = await ctx.db.get('gamePlayers', args.actingPlayerId)
-    if (!bettorPlayer) {
-      throw new Error('Player not found')
-    }
-
-    await verifyCanActForPlayer(ctx, game, bettorPlayer)
-
-    // Cannot bet on your own turn
-    if (bettorPlayer._id === game.currentRound.activePlayerId) {
+    if (bettor._id === round.activePlayerId) {
       throw new Error('Cannot bet on your own turn')
     }
-
-    if (bettorPlayer.tokenBalance < 1) {
-      throw new Error('Not enough tokens to bet')
-    }
-
-    // Check if this player already bet
-    if (
-      game.currentRound.bets.some((b) => b.bettorPlayerId === bettorPlayer._id)
-    ) {
+    if (bettor.tokenBalance < 1) throw new Error('Not enough tokens to bet')
+    if (round.bets.some((bet) => bet.bettorPlayerId === bettor._id)) {
       throw new Error('You already placed a bet this round')
     }
 
-    // Get active player's timeline to validate slot index
-    const activePlayer = await ctx.db.get(
-      'gamePlayers',
-      game.currentRound.activePlayerId,
-    )
-    if (!activePlayer) {
-      throw new Error('Active player not found')
-    }
-
-    const timeline = await getPlayerTimeline(ctx, activePlayer._id)
-
-    // Slot index represents where the bettor thinks the card should go
+    const timeline = await getTimelineCards(ctx, round.activePlayerId)
     if (!isValidSlotIndex(args.slotIndex, timeline.length)) {
       throw new Error('Invalid slot index')
     }
-
-    // Check if another bettor already claimed this slot
-    if (game.currentRound.bets.some((b) => b.slotIndex === args.slotIndex)) {
+    if (round.bets.some((bet) => bet.slotIndex === args.slotIndex)) {
       throw new Error('Another player already bet on this slot')
     }
 
-    // Deduct token
-    await ctx.db.patch('gamePlayers', bettorPlayer._id, {
-      tokenBalance: bettorPlayer.tokenBalance - 1,
-    })
-
-    // Add bet
-    const newBets = [
-      ...game.currentRound.bets,
-      {
-        bettorPlayerId: bettorPlayer._id,
-        slotIndex: args.slotIndex,
-        timestamp: Date.now(),
-      },
-    ]
-
-    await ctx.db.patch('games', args.gameId, {
+    await changeTokens(ctx, bettor, -1)
+    await ctx.db.patch('games', game._id, {
       currentRound: {
-        ...game.currentRound,
-        bets: newBets,
+        ...round,
+        bets: [
+          ...round.bets,
+          {
+            bettorPlayerId: bettor._id,
+            slotIndex: args.slotIndex,
+            timestamp: Date.now(),
+          },
+        ],
       },
     })
-
     return null
   },
 })
 
-/**
- * Reveal the card (shows title/artist/year to all players)
- */
+/** Show the title, artist and year to all players. */
 export const revealCard = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-  },
+  args: turnArgs,
   returns: v.null(),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
+    const round = requireRound(game, 'reveal', ['awaitingReveal'])
+    await requireHostOrActivePlayer(ctx, game, round)
 
-    if (game.phase !== 'awaitingReveal') {
-      throw new Error('Cannot reveal in current phase')
-    }
-
-    if (!game.currentRound) {
-      throw new Error('No active round')
-    }
-
-    // Either active player or host can trigger reveal
-    const identity = await requireIdentity(ctx)
-
-    const isHost = game.hostUserId === identity.subject
-    const activePlayer = await ctx.db.get(
-      'gamePlayers',
-      game.currentRound.activePlayerId,
-    )
-
-    if (!isHost) {
-      if (!activePlayer) {
-        throw new Error('Active player not found')
-      }
-      await verifyCanActForPlayer(ctx, game, activePlayer)
-    }
-
-    // Move to revealed phase
-    await ctx.db.patch('games', args.gameId, {
-      phase: 'revealed',
-    })
-
+    await ctx.db.patch('games', game._id, { phase: 'revealed' })
     return null
   },
 })
 
-/**
- * Claim a token for correctly guessing the song (during revealed phase)
- * Capped at maxTokens per player, once per round
- */
+/** Claim a token for a correct guess of the song, once per round. */
 export const claimGuessToken = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-  },
+  args: turnArgs,
   returns: v.null(),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
+    requireTokensEnabled(game)
+    const round = requireRound(game, 'claim a token', ['revealed'])
+    const player = await requireActingPlayer(ctx, game, args.actingPlayerId)
 
-    if (!game.useTokens) {
-      throw new Error('Tokens are not enabled for this game')
-    }
-
-    if (game.phase !== 'revealed') {
-      throw new Error('Can only claim tokens during revealed phase')
-    }
-
-    if (!game.currentRound) {
-      throw new Error('No active round')
-    }
-
-    const player = await ctx.db.get('gamePlayers', args.actingPlayerId)
-    if (!player) {
-      throw new Error('Player not found')
-    }
-
-    await verifyCanActForPlayer(ctx, game, player)
-
-    // Check if already claimed this round
-    if (game.currentRound.tokenClaimers.includes(player._id)) {
+    if (round.tokenClaimers.includes(player._id)) {
       throw new Error('You already claimed a token this round')
     }
-
-    // Check token cap
     if (player.tokenBalance >= game.maxTokens) {
       throw new Error('You are at the maximum token limit')
     }
 
-    // Grant token
-    await ctx.db.patch('gamePlayers', player._id, {
-      tokenBalance: player.tokenBalance + 1,
-    })
-
-    // Record the claim
-    await ctx.db.patch('games', args.gameId, {
+    await changeTokens(ctx, player, 1)
+    await ctx.db.patch('games', game._id, {
       currentRound: {
-        ...game.currentRound,
-        tokenClaimers: [...game.currentRound.tokenClaimers, player._id],
+        ...round,
+        tokenClaimers: [...round.tokenClaimers, player._id],
       },
     })
-
     return null
   },
 })
 
-/**
- * Resolve the round: validate placement, handle bets, advance turn
- */
+/** Give the card to its winner, then end the game or start the next turn. */
 export const resolveRound = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-  },
+  args: turnArgs,
   returns: v.object({
     placementCorrect: v.boolean(),
     cardWentTo: v.union(
@@ -487,295 +250,101 @@ export const resolveRound = mutation({
   }),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
+    const round = requireRound(game, 'resolve', ['revealed'])
+    const { placementIndex } = round
+    if (placementIndex === undefined) throw new Error('No placement')
+    const activePlayer = await requireHostOrActivePlayer(ctx, game, round)
 
-    if (game.phase !== 'revealed') {
-      throw new Error('Cannot resolve in current phase')
-    }
+    const card = await ctx.db.get('gameCards', round.cardId)
+    if (!card) throw new Error('Card not found')
 
-    if (!game.currentRound || game.currentRound.placementIndex === undefined) {
-      throw new Error('No active round or placement')
-    }
-
-    // Either active player or host can trigger resolve
-    const identity = await requireIdentity(ctx)
-
-    const isHost = game.hostUserId === identity.subject
-    const activePlayer = await ctx.db.get(
-      'gamePlayers',
-      game.currentRound.activePlayerId,
-    )
-
-    if (!isHost && activePlayer) {
-      await verifyCanActForPlayer(ctx, game, activePlayer)
-    }
-
-    if (!activePlayer) {
-      throw new Error('Active player not found')
-    }
-
-    const card = await ctx.db.get('gameCards', game.currentRound.cardId)
-    if (!card) {
-      throw new Error('Card not found')
-    }
-
-    // Get active player's timeline
-    const timeline = await getPlayerTimeline(ctx, activePlayer._id)
-
-    // Compute valid insertion indices for this card
     const validIndices = computeValidInsertionIndices(
-      timeline.map((t) => ({ releaseYear: t.card.releaseYear })),
+      await getTimelineCards(ctx, activePlayer._id),
       card.releaseYear,
     )
-
-    const placementIndex = game.currentRound.placementIndex
     const placementCorrect = validIndices.includes(placementIndex)
 
-    let cardWentTo: 'activePlayer' | 'bettor' | 'discard' = 'discard'
-    let winningBettorId: Id<'gamePlayers'> | undefined
+    // Bets are in the order they were placed, so the earliest correct bet wins.
+    const winningBet = placementCorrect
+      ? undefined
+      : round.bets.find((bet) => validIndices.includes(bet.slotIndex))
+    const bettor =
+      winningBet && (await ctx.db.get('gamePlayers', winningBet.bettorPlayerId))
 
-    if (placementCorrect) {
-      // Correct placement - card goes to active player's timeline
-      await insertCardIntoTimeline(
-        ctx,
-        game._id,
-        activePlayer._id,
-        card._id,
-        placementIndex,
-      )
-      cardWentTo = 'activePlayer'
-    } else {
-      // Incorrect placement - check for winning bettor
-      // Sort bets by timestamp (earliest wins)
-      const sortedBets = [...game.currentRound.bets].sort(
-        (a, b) => a.timestamp - b.timestamp,
-      )
-
-      // Find the first bettor who bet on a correct slot
-      for (const bet of sortedBets) {
-        if (validIndices.includes(bet.slotIndex)) {
-          // This bettor wins the card
-          winningBettorId = bet.bettorPlayerId
-          const winningBettor = await ctx.db.get(
-            'gamePlayers',
-            bet.bettorPlayerId,
-          )
-
-          if (winningBettor) {
-            // Refund the winner's token
-            await ctx.db.patch('gamePlayers', winningBettor._id, {
-              tokenBalance: winningBettor.tokenBalance + 1,
-            })
-
-            // Insert card into the bettor's timeline at the correct position
-            const bettorTimeline = await getPlayerTimeline(
-              ctx,
-              winningBettor._id,
-            )
-            const correctIndex = findCorrectInsertionIndex(
-              bettorTimeline.map((t) => ({ releaseYear: t.card.releaseYear })),
-              card.releaseYear,
-            )
-
-            await insertCardIntoTimeline(
-              ctx,
-              game._id,
-              winningBettor._id,
-              card._id,
-              correctIndex,
-            )
-            cardWentTo = 'bettor'
-          }
-          break
-        }
-      }
-
-      // If no winning bettor, card is discarded
-      if (cardWentTo === 'discard') {
-        await ctx.db.patch('gameCards', card._id, { state: 'discarded' })
-      }
-    }
-
-    // Check win condition
+    const cardWinner = placementCorrect ? activePlayer : bettor
     let winnerId: Id<'gamePlayers'> | undefined
-
-    // Get all players and check timeline sizes
-    const allPlayers = await ctx.db
-      .query('gamePlayers')
-      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
-      .collect()
-
-    for (const player of allPlayers) {
-      const playerTimeline = await ctx.db
-        .query('timelineEntries')
-        .withIndex('by_playerId_and_position', (q) =>
-          q.eq('playerId', player._id),
-        )
-        .collect()
-
-      if (playerTimeline.length >= game.winCondition) {
-        winnerId = player._id
-        break
-      }
+    if (cardWinner) {
+      if (bettor) await changeTokens(ctx, bettor, 1)
+      const { timelineLength } = await addToTimeline(
+        ctx,
+        cardWinner,
+        card,
+        placementCorrect ? placementIndex : undefined,
+      )
+      if (timelineLength >= game.winCondition) winnerId = cardWinner._id
+    } else {
+      await ctx.db.patch('gameCards', card._id, { state: 'discarded' })
     }
-
-    // Advance turn
-    const nextSeatIndex = await advanceTurn(ctx, game)
 
     if (winnerId) {
-      // Game over
-      await ctx.db.patch('games', args.gameId, {
-        phase: 'finished',
-        currentRound: undefined,
-        winnerId,
-        finishedAt: Date.now(),
-      })
+      await finishGame(ctx, game, winnerId)
     } else {
-      // Auto-draw next card for the new active player
-      const nextCard = await drawNextCard(ctx, game._id)
-
-      if (!nextCard) {
-        // No more cards - game ends (deck exhausted)
-        await ctx.db.patch('games', args.gameId, {
-          phase: 'finished',
-          currentRound: undefined,
-          finishedAt: Date.now(),
-        })
-      } else {
-        // Get the next active player
-        const nextPlayer = await ctx.db
-          .query('gamePlayers')
-          .withIndex('by_gameId_and_seatIndex', (q) =>
-            q.eq('gameId', game._id).eq('seatIndex', nextSeatIndex),
-          )
-          .unique()
-
-        if (!nextPlayer) {
-          throw new Error('Next player not found')
-        }
-
-        // Update card state to inRound
-        await ctx.db.patch('gameCards', nextCard._id, {
-          state: 'inRound',
-          deckOrder: undefined,
-        })
-
-        // Continue to next turn with card already drawn
-        await ctx.db.patch('games', args.gameId, {
-          phase: 'awaitingPlacement',
-          currentTurnSeatIndex: nextSeatIndex,
-          currentRound: {
-            cardId: nextCard._id,
-            activePlayerId: nextPlayer._id,
-            placementIndex: undefined,
-            bets: [],
-            tokenClaimers: [],
-          },
-        })
-      }
+      const players = await listPlayers(ctx, game._id)
+      const nextSeat = (game.currentTurnSeatIndex + 1) % players.length
+      await startRound(ctx, game, players[nextSeat])
     }
 
     return {
       placementCorrect,
-      cardWentTo,
-      winningBettorId,
+      cardWentTo: placementCorrect
+        ? ('activePlayer' as const)
+        : bettor
+          ? ('bettor' as const)
+          : ('discard' as const),
+      winningBettorId: bettor?._id,
       winnerId,
     }
   },
 })
 
-/**
- * Trade 3 tokens for a card that is auto-inserted correctly
- * (available during any phase of the active player's turn)
- */
+/** Trade 3 tokens for the next deck card, which goes to its correct slot. */
 export const tradeTokensForCard = mutation({
-  args: {
-    gameId: v.id('games'),
-    actingPlayerId: v.id('gamePlayers'),
-  },
+  args: turnArgs,
   returns: v.object({
     cardId: v.id('gameCards'),
     insertedAt: v.number(),
   }),
   handler: async (ctx, args) => {
     const game = await requireGame(ctx, args.gameId)
-
-    if (!game.useTokens) {
-      throw new Error('Tokens are not enabled for this game')
-    }
-
-    // Allow during any phase of active player's turn
-    const validPhases = ['awaitingPlacement', 'awaitingReveal', 'revealed']
-    if (!validPhases.includes(game.phase)) {
-      throw new Error('Can only trade tokens during your active turn')
-    }
-
-    // Must have an active round with this player
-    if (!game.currentRound) {
-      throw new Error('No active round')
-    }
-
-    const activePlayer = await ctx.db.get(
-      'gamePlayers',
-      game.currentRound.activePlayerId,
-    )
-    if (!activePlayer || activePlayer._id !== args.actingPlayerId) {
-      throw new Error(
-        'Not your turn - can only trade tokens when you are the active player',
-      )
-    }
-
-    await verifyCanActForPlayer(ctx, game, activePlayer)
-
-    if (activePlayer.tokenBalance < 3) {
-      throw new Error('Need 3 tokens to trade for a card')
-    }
-
-    // Draw a card
-    const card = await drawNextCard(ctx, game._id)
-    if (!card) {
-      throw new Error('No cards remaining')
-    }
-
-    // Deduct 3 tokens
-    await ctx.db.patch('gamePlayers', activePlayer._id, {
-      tokenBalance: activePlayer.tokenBalance - 3,
-    })
-
-    // Get player's timeline and find correct insertion point
-    const timeline = await getPlayerTimeline(ctx, activePlayer._id)
-    const insertIndex = findCorrectInsertionIndex(
-      timeline.map((t) => ({ releaseYear: t.card.releaseYear })),
-      card.releaseYear,
-    )
-
-    // Insert the card
-    await insertCardIntoTimeline(
+    requireTokensEnabled(game)
+    const round = requireRound(game, 'trade tokens', [
+      'awaitingPlacement',
+      'awaitingReveal',
+      'revealed',
+    ])
+    const player = await requireActivePlayer(
       ctx,
-      game._id,
-      activePlayer._id,
-      card._id,
-      insertIndex,
+      game,
+      round,
+      args.actingPlayerId,
     )
-
-    // Check win condition
-    const newTimeline = await ctx.db
-      .query('timelineEntries')
-      .withIndex('by_playerId_and_position', (q) =>
-        q.eq('playerId', activePlayer._id),
-      )
-      .collect()
-
-    if (newTimeline.length >= game.winCondition) {
-      await ctx.db.patch('games', args.gameId, {
-        phase: 'finished',
-        winnerId: activePlayer._id,
-        finishedAt: Date.now(),
-      })
+    if (player.tokenBalance < TRADE_COST) {
+      throw new Error(`Need ${TRADE_COST} tokens to trade for a card`)
     }
 
-    return {
-      cardId: card._id,
-      insertedAt: insertIndex,
+    const card = await getNextCard(ctx, game._id)
+    if (!card) throw new Error('No cards remaining')
+
+    await changeTokens(ctx, player, -TRADE_COST)
+    const { insertIndex, timelineLength } = await addToTimeline(
+      ctx,
+      player,
+      card,
+    )
+    if (timelineLength >= game.winCondition) {
+      await finishGame(ctx, game, player._id)
     }
+
+    return { cardId: card._id, insertedAt: insertIndex }
   },
 })

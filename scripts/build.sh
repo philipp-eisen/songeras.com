@@ -7,8 +7,8 @@ echo "Branch: $BRANCH"
 
 if [ "$BRANCH" = "main" ]; then
   echo "Production build"
-  CONVEX_DEPLOY_KEY="$CONVEX_DEPLOY_KEY" npx convex deploy --cmd 'pnpm run build:vite'
+  CONVEX_DEPLOY_KEY="$CONVEX_DEPLOY_KEY" npx convex deploy --cmd 'pnpm run build'
 else
   echo "Preview build for branch: $BRANCH"
-  CONVEX_DEPLOY_KEY="$CONVEX_DEPLOY_KEY_PREVIEW" npx convex deploy --cmd 'pnpm run build:vite' --preview-create "$BRANCH"
+  CONVEX_DEPLOY_KEY="$CONVEX_DEPLOY_KEY_PREVIEW" npx convex deploy --cmd 'pnpm run build' --preview-create "$BRANCH"
 fi
