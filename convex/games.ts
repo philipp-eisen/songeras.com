@@ -1,4 +1,4 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import {
   findUserSeat,
@@ -6,12 +6,15 @@ import {
   requireGame,
   requireHostedLobby,
   requireIdentity,
+  verifyCanActForPlayer,
 } from './lib/gameAccess'
+import { JOIN_CODE_LENGTH, MAX_NAME_LENGTH } from '../shared/game-rules'
 import { snapshotTrack } from './lib/gameCards'
 import { buildGameResponse, gameResponseValidator } from './lib/gameResponse'
 import { createRound } from './lib/rounds'
+import { getStarterPlaylist } from './lib/starterPacks'
 import { gameModeValidator, gamePhaseValidator } from './lib/validators'
-import type { Doc } from './_generated/dataModel'
+import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 
 // ===========================================
@@ -24,7 +27,7 @@ const MAX_JOIN_CODE_ATTEMPTS = 10
 const MIN_DECK_SIZE = 10
 
 function generateJoinCode(): string {
-  return Array.from({ length: 6 }, () =>
+  return Array.from({ length: JOIN_CODE_LENGTH }, () =>
     JOIN_CODE_CHARS.charAt(Math.floor(Math.random() * JOIN_CODE_CHARS.length)),
   ).join('')
 }
@@ -41,7 +44,7 @@ async function createUniqueJoinCode(ctx: QueryCtx): Promise<string> {
     const joinCode = generateJoinCode()
     if (!(await findGameByJoinCode(ctx, joinCode))) return joinCode
   }
-  throw new Error('Could not generate unique join code')
+  throw new ConvexError('Could not generate unique join code')
 }
 
 /** Shuffle with the Fisher-Yates algorithm. */
@@ -52,6 +55,24 @@ function shuffle<T>(items: Array<T>): Array<T> {
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
   }
   return shuffled
+}
+
+function cleanPlayerName(name: string): string {
+  const cleaned = name.trim().slice(0, MAX_NAME_LENGTH)
+  if (!cleaned) throw new ConvexError('Enter a name')
+  return cleaned
+}
+
+async function requireOwnPlaylist(
+  ctx: QueryCtx,
+  playlistId: Id<'playlists'> | undefined,
+  userId: string,
+) {
+  const playlist = playlistId && (await ctx.db.get('playlists', playlistId))
+  if (!playlist || playlist.ownerUserId !== userId) {
+    throw new ConvexError('Playlist not found or not owned by you')
+  }
+  return playlist._id
 }
 
 /** Remove a player and close the gap in the turn order. */
@@ -77,9 +98,11 @@ async function removePlayer(ctx: MutationCtx, player: Doc<'gamePlayers'>) {
  */
 export const create = mutation({
   args: {
-    playlistId: v.id('playlists'),
+    // Give one of these: your own playlist, or a ready-made pack
+    playlistId: v.optional(v.id('playlists')),
+    starterPackId: v.optional(v.string()),
     mode: gameModeValidator,
-    // For hostOnly mode: array of player names (host is always first)
+    // The host is first. Only a hostOnly game uses the other names.
     playerNames: v.optional(v.array(v.string())),
     // Game options
     useTokens: v.optional(v.boolean()),
@@ -94,10 +117,9 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const { subject: userId, name = 'Host' } = await requireIdentity(ctx)
 
-    const playlist = await ctx.db.get('playlists', args.playlistId)
-    if (!playlist || playlist.ownerUserId !== userId) {
-      throw new Error('Playlist not found or not owned by you')
-    }
+    const playlistId = args.starterPackId
+      ? await getStarterPlaylist(ctx, args.starterPackId)
+      : await requireOwnPlaylist(ctx, args.playlistId, userId)
 
     const joinCode = await createUniqueJoinCode(ctx)
     const startingTokens = args.startingTokens ?? 2
@@ -105,7 +127,7 @@ export const create = mutation({
       hostUserId: userId,
       joinCode,
       mode: args.mode,
-      playlistId: args.playlistId,
+      playlistId,
       useTokens: args.useTokens ?? true,
       startingTokens,
       maxTokens: args.maxTokens ?? 5,
@@ -116,13 +138,13 @@ export const create = mutation({
     })
 
     const isLocal = args.mode === 'hostOnly'
-    const names =
-      isLocal && args.playerNames?.length ? args.playerNames : [name]
-    for (const [seatIndex, displayName] of names.entries()) {
+    const names = args.playerNames?.length ? args.playerNames : [name]
+    const seatNames = isLocal ? names : names.slice(0, 1)
+    for (const [seatIndex, seatName] of seatNames.entries()) {
       await ctx.db.insert('gamePlayers', {
         gameId,
         seatIndex,
-        displayName,
+        displayName: cleanPlayerName(seatName),
         ...(isLocal ? { kind: 'local' } : { kind: 'user', userId }),
         tokenBalance: startingTokens,
         isHostSeat: seatIndex === 0,
@@ -145,14 +167,14 @@ export const addLocalPlayer = mutation({
   handler: async (ctx, args) => {
     const game = await requireHostedLobby(ctx, args.gameId, 'add local players')
     if (game.mode !== 'hostOnly') {
-      throw new Error('Cannot add local players in sidecars mode')
+      throw new ConvexError('Cannot add local players in sidecars mode')
     }
 
     const players = await listPlayers(ctx, game._id)
     return ctx.db.insert('gamePlayers', {
       gameId: game._id,
       seatIndex: players.length,
-      displayName: args.displayName,
+      displayName: cleanPlayerName(args.displayName),
       kind: 'local',
       tokenBalance: game.startingTokens,
       isHostSeat: false,
@@ -170,15 +192,37 @@ export const removeLocalPlayer = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const player = await ctx.db.get('gamePlayers', args.playerId)
-    if (!player) throw new Error('Player not found')
+    if (!player) throw new ConvexError('Player not found')
 
     const game = await requireHostedLobby(ctx, player.gameId, 'remove players')
     if (game.mode !== 'hostOnly') {
-      throw new Error('Cannot remove local players in sidecars mode')
+      throw new ConvexError('Cannot remove local players in sidecars mode')
     }
-    if (player.isHostSeat) throw new Error('Cannot remove the host seat')
+    if (player.isHostSeat) throw new ConvexError('Cannot remove the host seat')
 
     await removePlayer(ctx, player)
+    return null
+  },
+})
+
+/** Rename your own seat, or a local seat of your game, in the lobby. */
+export const renamePlayer = mutation({
+  args: {
+    playerId: v.id('gamePlayers'),
+    displayName: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const player = await ctx.db.get('gamePlayers', args.playerId)
+    if (!player) throw new ConvexError('Player not found')
+    const game = await requireGame(ctx, player.gameId)
+    await verifyCanActForPlayer(ctx, game, player)
+    if (game.phase !== 'lobby')
+      throw new ConvexError('Game has already started')
+
+    await ctx.db.patch('gamePlayers', player._id, {
+      displayName: cleanPlayerName(args.displayName),
+    })
     return null
   },
 })
@@ -200,11 +244,12 @@ export const joinByCode = mutation({
     const userId = identity.subject
 
     const game = await findGameByJoinCode(ctx, args.joinCode)
-    if (!game) throw new Error('Game not found. Check the join code.')
+    if (!game) throw new ConvexError('Game not found. Check the join code.')
     if (game.mode !== 'sidecars') {
-      throw new Error('This game does not accept remote players')
+      throw new ConvexError('This game does not accept remote players')
     }
-    if (game.phase !== 'lobby') throw new Error('Game has already started')
+    if (game.phase !== 'lobby')
+      throw new ConvexError('Game has already started')
 
     const existingSeat = await findUserSeat(ctx, game._id, userId)
     if (existingSeat) return { gameId: game._id, playerId: existingSeat._id }
@@ -213,7 +258,9 @@ export const joinByCode = mutation({
     const playerId = await ctx.db.insert('gamePlayers', {
       gameId: game._id,
       seatIndex: players.length,
-      displayName: args.displayName ?? identity.name ?? 'Player',
+      displayName: cleanPlayerName(
+        args.displayName ?? identity.name ?? 'Player',
+      ),
       kind: 'user',
       userId,
       tokenBalance: game.startingTokens,
@@ -235,13 +282,13 @@ export const leave = mutation({
     const identity = await requireIdentity(ctx)
     const game = await requireGame(ctx, args.gameId)
     if (game.phase !== 'lobby') {
-      throw new Error('Cannot leave after game has started')
+      throw new ConvexError('Cannot leave after game has started')
     }
 
     const player = await findUserSeat(ctx, game._id, identity.subject)
-    if (!player) throw new Error('You are not in this game')
+    if (!player) throw new ConvexError('You are not in this game')
     if (player.isHostSeat) {
-      throw new Error('Host cannot leave. Delete the game instead.')
+      throw new ConvexError('Host cannot leave. Delete the game instead.')
     }
 
     await removePlayer(ctx, player)
@@ -286,16 +333,16 @@ export const start = mutation({
     const game = await requireHostedLobby(ctx, args.gameId, 'start the game')
 
     const playlist = await ctx.db.get('playlists', game.playlistId)
-    if (!playlist) throw new Error('Playlist not found')
+    if (!playlist) throw new ConvexError('Playlist not found')
     if (playlist.status !== 'ready') {
-      throw new Error(
+      throw new ConvexError(
         'Playlist is still processing. Please wait until all tracks are matched.',
       )
     }
 
     const players = await listPlayers(ctx, game._id)
     if (players.length === 0) {
-      throw new Error('Need at least 1 player to start')
+      throw new ConvexError('Need at least 1 player to start')
     }
 
     const readyTracks = await ctx.db
@@ -318,7 +365,7 @@ export const start = mutation({
     )
     const minCards = players.length + MIN_DECK_SIZE
     if (cards.length < minCards) {
-      throw new Error(
+      throw new ConvexError(
         `Playlist needs at least ${minCards} ready tracks with a release year (has ${cards.length})`,
       )
     }

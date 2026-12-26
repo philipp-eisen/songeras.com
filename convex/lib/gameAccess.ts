@@ -1,15 +1,16 @@
+import { ConvexError } from 'convex/values'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
 
 export async function requireIdentity(ctx: Pick<QueryCtx, 'auth'>) {
   const identity = await ctx.auth.getUserIdentity()
-  if (!identity) throw new Error('Not authenticated')
+  if (!identity) throw new ConvexError('Not authenticated')
   return identity
 }
 
 export async function requireGame(ctx: QueryCtx, gameId: Id<'games'>) {
   const game = await ctx.db.get('games', gameId)
-  if (!game) throw new Error('Game not found')
+  if (!game) throw new ConvexError('Game not found')
   return game
 }
 
@@ -22,9 +23,9 @@ export async function requireHostedLobby(
   const identity = await requireIdentity(ctx)
   const game = await requireGame(ctx, gameId)
   if (game.hostUserId !== identity.subject) {
-    throw new Error(`Only the host can ${action}`)
+    throw new ConvexError(`Only the host can ${action}`)
   }
-  if (game.phase !== 'lobby') throw new Error('Game has already started')
+  if (game.phase !== 'lobby') throw new ConvexError('Game has already started')
   return game
 }
 
@@ -76,14 +77,14 @@ export async function verifyCanActForPlayer(
 ): Promise<void> {
   const identity = await requireIdentity(ctx)
   if (player.gameId !== game._id) {
-    throw new Error('Player does not belong to this game')
+    throw new ConvexError('Player does not belong to this game')
   }
 
   if (player.kind === 'user') {
     if (player.userId !== identity.subject) {
-      throw new Error('You cannot act for this player')
+      throw new ConvexError('You cannot act for this player')
     }
   } else if (game.hostUserId !== identity.subject) {
-    throw new Error('Only the host can act for local players')
+    throw new ConvexError('Only the host can act for local players')
   }
 }

@@ -1,4 +1,4 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import {
   TRADE_COST,
   computeValidInsertionIndices,
@@ -40,15 +40,15 @@ function requireRound(
   phases: Array<Game['phase']>,
 ): Round {
   if (!phases.includes(game.phase)) {
-    throw new Error(`Cannot ${action} in current phase`)
+    throw new ConvexError(`Cannot ${action} in current phase`)
   }
-  if (!game.currentRound) throw new Error('No active round')
+  if (!game.currentRound) throw new ConvexError('No active round')
   return game.currentRound
 }
 
 function requireTokensEnabled(game: Game) {
   if (!game.useTokens) {
-    throw new Error('Tokens are not enabled for this game')
+    throw new ConvexError('Tokens are not enabled for this game')
   }
 }
 
@@ -58,7 +58,7 @@ async function requireActingPlayer(
   playerId: Id<'gamePlayers'>,
 ) {
   const player = await ctx.db.get('gamePlayers', playerId)
-  if (!player) throw new Error('Player not found')
+  if (!player) throw new ConvexError('Player not found')
   await verifyCanActForPlayer(ctx, game, player)
   return player
 }
@@ -69,7 +69,7 @@ function requireActivePlayer(
   round: Round,
   playerId: Id<'gamePlayers'>,
 ) {
-  if (playerId !== round.activePlayerId) throw new Error('Not your turn')
+  if (playerId !== round.activePlayerId) throw new ConvexError('Not your turn')
   return requireActingPlayer(ctx, game, playerId)
 }
 
@@ -81,7 +81,7 @@ async function requireHostOrActivePlayer(
 ) {
   const identity = await requireIdentity(ctx)
   const activePlayer = await ctx.db.get('gamePlayers', round.activePlayerId)
-  if (!activePlayer) throw new Error('Active player not found')
+  if (!activePlayer) throw new ConvexError('Active player not found')
   if (game.hostUserId !== identity.subject) {
     await verifyCanActForPlayer(ctx, game, activePlayer)
   }
@@ -106,7 +106,8 @@ export const skipRound = mutation({
       round,
       args.actingPlayerId,
     )
-    if (player.tokenBalance < 1) throw new Error('Not enough tokens to skip')
+    if (player.tokenBalance < 1)
+      throw new ConvexError('Not enough tokens to skip')
 
     await changeTokens(ctx, player, -1)
     await ctx.db.patch('gameCards', round.cardId, { state: 'discarded' })
@@ -134,7 +135,7 @@ export const placeCard = mutation({
 
     const timeline = await getTimelineCards(ctx, player._id)
     if (!isValidSlotIndex(args.insertIndex, timeline.length)) {
-      throw new Error('Invalid insertion index')
+      throw new ConvexError('Invalid insertion index')
     }
 
     await ctx.db.patch('games', game._id, {
@@ -159,19 +160,20 @@ export const placeBet = mutation({
     const bettor = await requireActingPlayer(ctx, game, args.actingPlayerId)
 
     if (bettor._id === round.activePlayerId) {
-      throw new Error('Cannot bet on your own turn')
+      throw new ConvexError('Cannot bet on your own turn')
     }
-    if (bettor.tokenBalance < 1) throw new Error('Not enough tokens to bet')
+    if (bettor.tokenBalance < 1)
+      throw new ConvexError('Not enough tokens to bet')
     if (round.bets.some((bet) => bet.bettorPlayerId === bettor._id)) {
-      throw new Error('You already placed a bet this round')
+      throw new ConvexError('You already placed a bet this round')
     }
 
     const timeline = await getTimelineCards(ctx, round.activePlayerId)
     if (!isValidSlotIndex(args.slotIndex, timeline.length)) {
-      throw new Error('Invalid slot index')
+      throw new ConvexError('Invalid slot index')
     }
     if (round.bets.some((bet) => bet.slotIndex === args.slotIndex)) {
-      throw new Error('Another player already bet on this slot')
+      throw new ConvexError('Another player already bet on this slot')
     }
 
     await changeTokens(ctx, bettor, -1)
@@ -217,10 +219,10 @@ export const claimGuessToken = mutation({
     const player = await requireActingPlayer(ctx, game, args.actingPlayerId)
 
     if (round.tokenClaimers.includes(player._id)) {
-      throw new Error('You already claimed a token this round')
+      throw new ConvexError('You already claimed a token this round')
     }
     if (player.tokenBalance >= game.maxTokens) {
-      throw new Error('You are at the maximum token limit')
+      throw new ConvexError('You are at the maximum token limit')
     }
 
     await changeTokens(ctx, player, 1)
@@ -251,11 +253,11 @@ export const resolveRound = mutation({
     const game = await requireGame(ctx, args.gameId)
     const round = requireRound(game, 'resolve', ['revealed'])
     const { placementIndex } = round
-    if (placementIndex === undefined) throw new Error('No placement')
+    if (placementIndex === undefined) throw new ConvexError('No placement')
     const activePlayer = await requireHostOrActivePlayer(ctx, game, round)
 
     const card = await ctx.db.get('gameCards', round.cardId)
-    if (!card) throw new Error('Card not found')
+    if (!card) throw new ConvexError('Card not found')
 
     const validIndices = computeValidInsertionIndices(
       await getTimelineCards(ctx, activePlayer._id),
@@ -328,11 +330,11 @@ export const tradeTokensForCard = mutation({
       args.actingPlayerId,
     )
     if (player.tokenBalance < TRADE_COST) {
-      throw new Error(`Need ${TRADE_COST} tokens to trade for a card`)
+      throw new ConvexError(`Need ${TRADE_COST} tokens to trade for a card`)
     }
 
     const card = await getNextCard(ctx, game._id)
-    if (!card) throw new Error('No cards remaining')
+    if (!card) throw new ConvexError('No cards remaining')
 
     await changeTokens(ctx, player, -TRADE_COST)
     const { insertIndex, timelineLength } = await addToTimeline(

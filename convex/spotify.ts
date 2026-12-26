@@ -1,7 +1,7 @@
 'use node'
 
 import { SpotifyApi } from '@spotify/web-api-ts-sdk'
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { action, env } from './_generated/server'
 import { internal } from './_generated/api'
 import { requireIdentity } from './lib/gameAccess'
@@ -106,12 +106,19 @@ export const importSpotifyPlaylist = action({
       refresh_token: '',
     })
     const spotifyPlaylistId = parseSpotifyPlaylistId(args.playlistUrlOrId)
-    const playlist = await sdk.playlists.getPlaylist(
-      spotifyPlaylistId,
-      undefined,
-      'id,name,description,images,tracks(total),snapshot_id',
-    )
-    const tracks = await fetchPlaylistTracks(sdk, spotifyPlaylistId)
+    const [playlist, tracks] = await Promise.all([
+      sdk.playlists.getPlaylist(
+        spotifyPlaylistId,
+        undefined,
+        'id,name,description,images,tracks(total),snapshot_id',
+      ),
+      fetchPlaylistTracks(sdk, spotifyPlaylistId),
+    ]).catch((error: unknown) => {
+      console.error('[Spotify] Playlist request failed:', error)
+      throw new ConvexError(
+        'We cannot open this playlist. Check the link, and make sure that the playlist is public.',
+      )
+    })
 
     const playlistId = await ctx.runMutation(
       internal.spotifyInternal.upsertPlaylistWithTracks,
