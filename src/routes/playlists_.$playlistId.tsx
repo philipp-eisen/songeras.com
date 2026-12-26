@@ -1,7 +1,6 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
-import type { Id } from '../../convex/_generated/dataModel'
 import { getPlaylistWithAllTracksQuery } from '@/lib/convex-queries'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +13,7 @@ import {
 import { PlaylistHeader } from '@/components/playlists/playlist-header'
 import { PlaylistStatusSummary } from '@/components/playlists/playlist-status-summary'
 import { TrackList } from '@/components/playlists/track-list'
+import type { Id } from '../../convex/_generated/dataModel'
 
 export const Route = createFileRoute('/playlists_/$playlistId')({
   beforeLoad: ({ context }) => {

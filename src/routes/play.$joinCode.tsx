@@ -2,8 +2,6 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useMutation } from 'convex/react'
 import { useEffect, useState } from 'react'
-import { api } from '../../convex/_generated/api'
-import type { GameData, TimelineData } from '@/components/play/types'
 import { FinishedView } from '@/components/play/finished-view'
 import { GameControlsBar } from '@/components/play/game-controls-bar'
 import { GameHeader } from '@/components/play/game-header'
@@ -26,6 +24,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { PlayGameProvider } from '@/stores/play-game-provider'
 import { useTriggerExitAnimation } from '@/stores/play-game-store'
+import { api } from '../../convex/_generated/api'
+import type { GameData, TimelineData } from '@/components/play/types'
 
 export const Route = createFileRoute('/play/$joinCode')({
   loader: async ({ context, params }) => {

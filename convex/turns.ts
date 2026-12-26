@@ -122,7 +122,7 @@ async function drawNextCard(
 async function advanceTurn(ctx: MutationCtx, game: Game): Promise<number> {
   const players = await ctx.db
     .query('gamePlayers')
-    .withIndex('by_gameId', (q) => q.eq('gameId', game._id))
+    .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
     .collect()
 
   const nextSeatIndex = (game.currentTurnSeatIndex + 1) % players.length
@@ -601,13 +601,15 @@ export const resolveRound = mutation({
     // Get all players and check timeline sizes
     const allPlayers = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_gameId', (q) => q.eq('gameId', game._id))
+      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
       .collect()
 
     for (const player of allPlayers) {
       const playerTimeline = await ctx.db
         .query('timelineEntries')
-        .withIndex('by_playerId', (q) => q.eq('playerId', player._id))
+        .withIndex('by_playerId_and_position', (q) =>
+          q.eq('playerId', player._id),
+        )
         .collect()
 
       if (playerTimeline.length >= game.winCondition) {
@@ -758,7 +760,9 @@ export const tradeTokensForCard = mutation({
     // Check win condition
     const newTimeline = await ctx.db
       .query('timelineEntries')
-      .withIndex('by_playerId', (q) => q.eq('playerId', activePlayer._id))
+      .withIndex('by_playerId_and_position', (q) =>
+        q.eq('playerId', activePlayer._id),
+      )
       .collect()
 
     if (newTimeline.length >= game.winCondition) {

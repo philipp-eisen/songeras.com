@@ -9,8 +9,6 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { api } from '../../../convex/_generated/api'
-import type { FunctionReturnType } from 'convex/server'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -24,6 +22,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
+import { api } from '../../../convex/_generated/api'
+import type { FunctionReturnType } from 'convex/server'
 
 export type TrackData = NonNullable<
   FunctionReturnType<typeof api.playlists.get>

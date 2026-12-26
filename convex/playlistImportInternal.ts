@@ -144,7 +144,9 @@ export const updatePlaylistCounts = internalMutation({
     // Count tracks by status
     const allTracks = await ctx.db
       .query('playlistTracks')
-      .withIndex('by_playlistId', (q) => q.eq('playlistId', args.playlistId))
+      .withIndex('by_playlistId_and_position', (q) =>
+        q.eq('playlistId', args.playlistId),
+      )
       .collect()
 
     const pendingCount = allTracks.filter((t) => t.status === 'pending').length

@@ -13,7 +13,9 @@ it.each([false, true])(
     const cards = await t.run(async (ctx) => {
       const result = await ctx.db
         .query('gameCards')
-        .withIndex('by_gameId', (q) => q.eq('gameId', gameId))
+        .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
+          q.eq('gameId', gameId),
+        )
         .collect()
       if (legacy) {
         for (const card of result)

@@ -1,6 +1,4 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { GameCard } from './game-card'
-import type { GameData } from './types'
 import { getAllTimelinesQuery } from '@/lib/convex-queries'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -10,6 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { GameCard } from './game-card'
+import type { GameData } from './types'
 
 interface FinishedViewProps {
   game: GameData

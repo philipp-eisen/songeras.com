@@ -1,12 +1,12 @@
 import { createContext, useContext } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
+import { MYSTERY_CARD_ID } from '@/components/play/constants'
 import type {
   GameData,
   PlayerData,
   TimelineData,
 } from '@/components/play/types'
-import { MYSTERY_CARD_ID } from '@/components/play/constants'
 
 // ============================================
 // Types
@@ -112,12 +112,12 @@ const computeInitialDndItems = (
     (t) => t.playerId === activePlayer?._id,
   )
 
-  const cardIds = activePlayerTimeline?.cards.map((c) => c._id as string) ?? []
+  const cardIds = activePlayerTimeline?.cards.map((c) => c._id) ?? []
   const placementIdx = game.currentRound?.placementIndex
 
   // If repositioning (card already placed), include mystery card at placement index
   if (placementIdx !== undefined) {
-    const items = [...cardIds]
+    const items: Array<string> = [...cardIds]
     items.splice(Math.min(placementIdx, cardIds.length), 0, MYSTERY_CARD_ID)
     return items
   }

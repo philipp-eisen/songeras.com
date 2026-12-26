@@ -1,6 +1,5 @@
 allowBuilds:
   esbuild: true
-  msw: false
   sharp: true
   unrs-resolver: true
   workerd: true

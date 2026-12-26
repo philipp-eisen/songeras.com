@@ -4,9 +4,6 @@ import { useMutation } from 'convex/react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { api } from '../../../convex/_generated/api'
-import type { Id } from '../../../convex/_generated/dataModel'
-import type { GameData } from './types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +14,9 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { api } from '../../../convex/_generated/api'
+import type { GameData } from './types'
+import type { Id } from '../../../convex/_generated/dataModel'
 
 interface LobbyViewProps {
   game: GameData

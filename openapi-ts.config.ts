@@ -6,10 +6,5 @@ export default defineConfig({
     path: 'src/generated/apple-music',
     format: 'prettier',
   },
-  plugins: [
-    '@hey-api/typescript',
-    {
-      name: 'zod',
-    },
-  ],
+  plugins: ['@hey-api/typescript'],
 })

@@ -1,6 +1,4 @@
 import { MusicNotesIcon } from '@phosphor-icons/react'
-import { PlaylistItem } from './playlist-item'
-import type { PlaylistData } from './playlist-item'
 import {
   Card,
   CardContent,
@@ -8,6 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { PlaylistItem } from './playlist-item'
+import type { PlaylistData } from './playlist-item'
 
 interface PlaylistsListProps {
   playlists: Array<PlaylistData>

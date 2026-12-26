@@ -10,6 +10,9 @@ import { ArrowDownIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
 
+import { Card, CardContent } from '@/components/ui/card'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { cn } from '@/lib/utils'
 import { GameCard } from './game-card'
 import { MYSTERY_CARD_ID } from './constants'
 import { DraggableMysteryCard } from './round-timeline-card'
@@ -18,9 +21,6 @@ import { TimelineDirectionLabel } from './timeline-direction-label'
 import { TimelineRail } from './timeline-rail'
 import type { ReactNode } from 'react'
 import type { TimelineData } from './types'
-import { Card, CardContent } from '@/components/ui/card'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { cn } from '@/lib/utils'
 
 const TIMELINE_EMPTY_SLOT_ID = 'timeline-empty-slot'
 
@@ -54,7 +54,7 @@ export function TimelineDropArea({
   const cardDataMap = useMemo(() => {
     const map = new Map<string, TimelineData['cards'][0]>()
     for (const card of timeline.cards) {
-      map.set(card._id as string, card)
+      map.set(card._id, card)
     }
     return map
   }, [timeline.cards])

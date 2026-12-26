@@ -57,7 +57,7 @@ Song Game (Songeras) is a collaborative music-based timeline game where players 
 
 - **Always run `tsc` and lint** after making changes
 - **Create small components** in `/components/`, not everything in routes
-- **Environment variables**: Declare in `/convex/env.ts` using Zod validation
+- **Environment variables**: Declare in `/convex/convex.config.ts` and read them with `env` from `./_generated/server`
 - **Icons**: Use Phosphor icons with "Icon" suffix (e.g., `SpotifyLogoIcon`) and `weight="duotone"`
 - **Prettier**: No semicolons, single quotes, trailing commas
 - **Path alias**: `@/*` maps to `./src/*`

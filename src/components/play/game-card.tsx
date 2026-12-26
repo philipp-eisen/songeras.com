@@ -1,6 +1,6 @@
-import { CardText } from './card-text'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { CardText } from './card-text'
 
 interface GameCardProps {
   title: string

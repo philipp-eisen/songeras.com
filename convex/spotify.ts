@@ -2,9 +2,8 @@
 
 import { SpotifyApi } from '@spotify/web-api-ts-sdk'
 import { v } from 'convex/values'
-import { action } from './_generated/server'
+import { action, env } from './_generated/server'
 import { internal } from './_generated/api'
-import { env } from './env'
 import type { PlaylistedTrack } from '@spotify/web-api-ts-sdk'
 import type { Id } from './_generated/dataModel'
 
