@@ -3,6 +3,7 @@ import { CursorClickIcon, EyeIcon, HourglassIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { useActivePlayer, useIsActivePlayer } from '@/stores/play-game-store'
 import { ActionButtons } from './action-zone'
+import type { Icon } from '@phosphor-icons/react'
 import type { GameData } from './types'
 
 interface GameStickyFooterProps {
@@ -21,7 +22,7 @@ export function GameStickyFooter({
   const playerName = activePlayer?.displayName ?? 'Someone'
 
   const phaseLabel = getPhaseLabel(phase, isActivePlayer, playerName)
-  const PhaseIcon = getPhaseIcon(phase)
+  const PhaseIcon = PHASE_ICONS[phase]
 
   return (
     <div className="sticky bottom-0 z-30 border-t bg-background/95 backdrop-blur-sm">
@@ -49,6 +50,14 @@ export function GameStickyFooter({
   )
 }
 
+const PHASE_ICONS: Record<GameData['phase'], Icon> = {
+  lobby: HourglassIcon,
+  awaitingPlacement: CursorClickIcon,
+  awaitingReveal: EyeIcon,
+  revealed: EyeIcon,
+  finished: HourglassIcon,
+}
+
 function getPhaseLabel(
   phase: GameData['phase'],
   isActivePlayer: boolean,
@@ -63,18 +72,5 @@ function getPhaseLabel(
       return 'Result'
     default:
       return ''
-  }
-}
-
-function getPhaseIcon(phase: GameData['phase']) {
-  switch (phase) {
-    case 'awaitingPlacement':
-      return CursorClickIcon
-    case 'awaitingReveal':
-      return EyeIcon
-    case 'revealed':
-      return EyeIcon
-    default:
-      return HourglassIcon
   }
 }

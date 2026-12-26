@@ -275,7 +275,7 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
         }
         const newMysteryIndex = newItems.indexOf(MYSTERY_CARD_ID)
         if (newMysteryIndex !== -1) {
-          handlePlaceCard(newMysteryIndex)
+          void handlePlaceCard(newMysteryIndex)
         }
         setWasExternalDrag(false)
         return
@@ -305,7 +305,7 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
         newMysteryIndex !== -1 &&
         (didMove || wasExternalDrag)
       ) {
-        handlePlaceCard(newMysteryIndex)
+        void handlePlaceCard(newMysteryIndex)
       }
 
       setWasExternalDrag(false)

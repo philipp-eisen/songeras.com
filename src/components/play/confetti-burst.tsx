@@ -1,31 +1,27 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo } from 'react'
+import { useState } from 'react'
 
-interface ConfettiBurstProps {
-  isActive: boolean
-  colors?: Array<string>
-}
+const PARTICLE_COUNT = 16
+const COLORS = [
+  'hsl(var(--success))',
+  'hsl(142 76% 60%)',
+  'hsl(45 93% 58%)',
+  'hsl(48 96% 53%)',
+]
 
-export function ConfettiBurst({
-  isActive,
-  colors = [
-    'hsl(var(--success))',
-    'hsl(142 76% 60%)',
-    'hsl(45 93% 58%)',
-    'hsl(48 96% 53%)',
-  ],
-}: ConfettiBurstProps) {
-  const particles = useMemo(() => {
-    return Array.from({ length: 16 }, (_, i) => ({
-      id: i,
-      angle: (i / 16) * 360 + Math.random() * 20 - 10,
-      distance: 50 + Math.random() * 40,
-      size: 4 + Math.random() * 4,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      delay: Math.random() * 0.15,
-      rotation: Math.random() * 360,
-    }))
-  }, [colors])
+const createParticles = () =>
+  Array.from({ length: PARTICLE_COUNT }, (_, id) => ({
+    id,
+    angle: (id / PARTICLE_COUNT) * 360 + Math.random() * 20 - 10,
+    distance: 50 + Math.random() * 40,
+    size: 4 + Math.random() * 4,
+    color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    delay: Math.random() * 0.15,
+    rotation: Math.random() * 360,
+  }))
+
+export function ConfettiBurst({ isActive }: { isActive: boolean }) {
+  const [particles] = useState(createParticles)
 
   return (
     <AnimatePresence>

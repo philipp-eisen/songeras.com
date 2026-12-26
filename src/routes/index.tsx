@@ -104,7 +104,7 @@ function JoinGameSection() {
 
     try {
       await joinByCode({ joinCode: joinCode.trim() })
-      navigate({
+      await navigate({
         to: '/play/$joinCode',
         params: { joinCode: joinCode.trim().toUpperCase() },
       })
@@ -128,7 +128,7 @@ function JoinGameSection() {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            if (joinCode.length === 6) handleJoin()
+            if (joinCode.length === 6) void handleJoin()
           }}
         >
           <Input
@@ -249,7 +249,10 @@ function CreateGameSection() {
         playerNames:
           mode === 'hostOnly' ? playerNames.filter((n) => n.trim()) : undefined,
       })
-      navigate({ to: '/play/$joinCode', params: { joinCode: result.joinCode } })
+      await navigate({
+        to: '/play/$joinCode',
+        params: { joinCode: result.joinCode },
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create game')
     } finally {
