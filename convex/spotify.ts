@@ -129,7 +129,8 @@ export const importSpotifyPlaylist = action({
           releaseYear: parseReleaseYear(track.album.release_date),
           imageUrl: track.album.images[0]?.url,
           spotifyTrackId: track.id,
-          isrc: track.external_ids.isrc,
+          // Spotify marks this field as deprecated, so it can be missing.
+          isrc: (track.external_ids as Track['external_ids'] | undefined)?.isrc,
         })),
       },
     )
