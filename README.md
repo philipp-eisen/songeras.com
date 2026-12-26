@@ -40,6 +40,8 @@ Convex access and mutations, playlist updates, game state, and audio playback.
 `vitest.config.ts` keeps tests separate from the Vite and Cloudflare build plugins.
 GitHub Actions runs these checks on pull requests and on `main`.
 
+Agents follow the rules in [AGENTS.md](AGENTS.md).
+
 ## Code layout
 
 - `src/routes/` contains routes. `src/components/` contains the UI.

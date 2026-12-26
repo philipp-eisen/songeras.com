@@ -2,27 +2,4 @@
 alwaysApply: true
 ---
 
-- Always run tsc and lint after you made changes.
-- Always create small components in the components directory don't implement everything in one file
-  in a route.
-- To use env file declare them in the env.ts in convex and us the variable exported there
-
-## Icon Naming Convention
-
-When importing icons from `@phosphor-icons/react`, always use the "Icon" suffix in the import name. For example:
-
-- ✅ `SpotifyLogoIcon` (correct)
-- ❌ `SpotifyLogo` (deprecated - do not use)
-
-All icon imports from `@phosphor-icons/react` must end with "Icon" to maintain consistency across the codebase.
-
-## Icon Weight Convention
-
-All icons from `@phosphor-icons/react` must use `weight="duotone"` everywhere. This ensures visual consistency across the application.
-
-- ✅ `<SpotifyLogoIcon weight="duotone" className="..." />` (correct)
-- ❌ `<SpotifyLogoIcon weight="fill" className="..." />` (incorrect - do not use)
-- ❌ `<SpotifyLogoIcon weight="bold" className="..." />` (incorrect - do not use)
-- ❌ `<SpotifyLogoIcon className="..." />` (incorrect - weight prop is required)
-
-All icon components must include `weight="duotone"` as a prop to maintain consistency across the codebase.
+Follow `AGENTS.md` in the repository root.
