@@ -62,7 +62,7 @@ export function PreviewPlayer({
 
   const handleToggle = useCallback(() => {
     if (previewUrl) {
-      togglePlayPause(previewUrl)
+      void togglePlayPause(previewUrl)
     }
   }, [previewUrl, togglePlayPause])
 

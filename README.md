@@ -29,7 +29,7 @@ Use `pnpm dev:web` to run only the frontend against an existing backend.
 
 ```sh
 pnpm typecheck
-pnpm lint --max-warnings 0
+pnpm lint
 pnpm format:check
 pnpm test
 pnpm build

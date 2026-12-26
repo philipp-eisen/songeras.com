@@ -1,5 +1,4 @@
 import { motion } from 'motion/react'
-import { useMemo } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { isPlacementCorrect } from '../../../shared/game-rules'
@@ -42,57 +41,24 @@ export function TimelineViewReadonly({
       ? currentRound.placementIndex
       : undefined
 
-  // Compute correctness when revealed
-  const isCorrect = useMemo(() => {
-    if (
-      phase !== 'revealed' ||
-      !currentCard ||
-      currentRound?.placementIndex === undefined
-    ) {
-      return undefined
-    }
-    // Use the timeline cards as-is (before the round card was placed)
-    return isPlacementCorrect(
-      timeline.cards.map((c) => ({ releaseYear: c.releaseYear })),
-      currentRound.placementIndex,
-      currentCard.releaseYear,
-    )
-  }, [phase, currentCard, currentRound?.placementIndex, timeline.cards])
+  // The timeline does not contain the round card yet, so it is the placement context.
+  const isCorrect =
+    phase === 'revealed' &&
+    currentCard &&
+    currentRound?.placementIndex !== undefined
+      ? isPlacementCorrect(
+          timeline.cards,
+          currentRound.placementIndex,
+          currentCard.releaseYear,
+        )
+      : undefined
 
-  // Build the display list with the round placeholder inserted
-  const displayCards = useMemo(() => {
-    if (placementIndex === undefined) {
-      return timeline.cards.map((card) => ({
-        type: 'timeline' as const,
-        card,
-      }))
-    }
-
-    const result: Array<
-      | { type: 'timeline'; card: TimelineData['cards'][0] }
-      | { type: 'round'; placementIndex: number }
-    > = []
-
-    // Insert existing cards and the round placeholder at the right position
-    for (let i = 0; i <= timeline.cards.length; i++) {
-      if (i === placementIndex) {
-        result.push({ type: 'round', placementIndex })
-      }
-      if (i < timeline.cards.length) {
-        result.push({ type: 'timeline', card: timeline.cards[i] })
-      }
-    }
-
-    // Edge case: if placementIndex is at the end
-    if (
-      placementIndex === timeline.cards.length &&
-      !result.some((r) => r.type === 'round')
-    ) {
-      result.push({ type: 'round', placementIndex })
-    }
-
-    return result
-  }, [placementIndex, timeline.cards])
+  const displayCards: Array<TimelineData['cards'][0] | 'round'> = [
+    ...timeline.cards,
+  ]
+  if (placementIndex !== undefined) {
+    displayCards.splice(placementIndex, 0, 'round')
+  }
 
   return (
     <Card className={isActivePlayer ? 'border-2 border-primary' : ''}>
@@ -123,21 +89,21 @@ export function TimelineViewReadonly({
             {displayCards.length === 0 ? (
               <p className="text-sm text-muted-foreground">No cards yet</p>
             ) : (
-              displayCards.map((item, index) =>
-                item.type === 'timeline' ? (
+              displayCards.map((card) =>
+                card !== 'round' ? (
                   <TimelineCardWrapper
-                    key={item.card._id}
-                    releaseYear={item.card.releaseYear}
+                    key={card._id}
+                    releaseYear={card.releaseYear}
                   >
                     <GameCard
-                      title={item.card.title}
-                      artistName={item.card.artistNames[0]}
-                      imageUrl={item.card.imageUrl}
+                      title={card.title}
+                      artistName={card.artistNames[0]}
+                      imageUrl={card.imageUrl}
                     />
                   </TimelineCardWrapper>
                 ) : (
                   <TimelineCardWrapper
-                    key={`round-placeholder-${index}`}
+                    key={currentRound?.cardId}
                     releaseYear={currentCard?.releaseYear ?? 0}
                     isRevealed={phase === 'revealed'}
                     isCorrect={isCorrect}

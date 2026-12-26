@@ -78,7 +78,7 @@ function GamePage({ joinCode }: { joinCode: string }) {
       }
     }
 
-    attemptJoin()
+    void attemptJoin()
   }, [
     game,
     isJoining,

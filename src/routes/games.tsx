@@ -148,7 +148,7 @@ function GamesPage() {
                           variant="destructive"
                           onClick={(e) => {
                             e.preventDefault()
-                            handleDelete(game._id)
+                            void handleDelete(game._id)
                           }}
                         >
                           <TrashIcon

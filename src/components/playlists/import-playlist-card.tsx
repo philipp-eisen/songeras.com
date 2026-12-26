@@ -59,7 +59,7 @@ export function ImportPlaylistCard() {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            handleImport()
+            void handleImport()
           }}
         >
           <Input

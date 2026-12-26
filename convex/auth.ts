@@ -3,7 +3,7 @@ import { convex } from '@convex-dev/better-auth/plugins'
 import { betterAuth } from 'better-auth'
 import { anonymous } from 'better-auth/plugins'
 import { components } from './_generated/api'
-import { env, query } from './_generated/server'
+import { env } from './_generated/server'
 import authConfig from './auth.config'
 import type { GenericCtx } from '@convex-dev/better-auth'
 import type { DataModel } from './_generated/dataModel'
@@ -42,12 +42,3 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
     ],
   })
 }
-
-// Example function for getting the current user
-// Feel free to edit, omit, etc.
-export const getCurrentUser = query({
-  args: {},
-  handler: async (ctx) => {
-    return authComponent.getAuthUser(ctx)
-  },
-})

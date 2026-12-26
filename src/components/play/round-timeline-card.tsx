@@ -1,5 +1,5 @@
 import { SealQuestionIcon } from '@phosphor-icons/react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -19,19 +19,13 @@ interface RoundTimelineCardProps {
     artistName?: string
     imageUrl?: string | null
   }
-  /** Called when the wrong animation completes and the card should be removed */
-  onWrongAnimationComplete?: () => void
-  className?: string
 }
 
 export function RoundTimelineCard({
   isRevealed,
   isCorrect,
   cardData,
-  onWrongAnimationComplete,
-  className,
 }: RoundTimelineCardProps) {
-  const [showCard, setShowCard] = useState(true)
   const [shouldShake, setShouldShake] = useState(false)
   const [showConfetti, setShowConfetti] = useState(false)
 
@@ -63,75 +57,48 @@ export function RoundTimelineCard({
     }
   }, [isRevealed, isCorrect])
 
-  // Reset state when card changes
-  useEffect(() => {
-    setShowCard(true)
-    setShouldShake(false)
-    setShowConfetti(false)
-  }, [cardData?.title])
-
   return (
-    <AnimatePresence
-      onExitComplete={() => {
-        if (isCorrect === false) {
-          onWrongAnimationComplete?.()
-        }
-      }}
-    >
-      {showCard && (
-        <motion.div
-          className={cn('relative h-40 w-28 shrink-0', className)}
-          style={{ perspective: 1000 }}
-          initial={{ opacity: 1, scale: 1 }}
-          exit={{
-            opacity: 0,
-            scale: 0.8,
-            y: -20,
-            transition: { duration: 0.4, ease: 'easeInOut' },
+    <div className="relative h-40 w-28 shrink-0" style={{ perspective: 1000 }}>
+      {/* Confetti burst for correct answers */}
+      <ConfettiBurst isActive={showConfetti} />
+
+      {/* Card container for flip + shake */}
+      <motion.div
+        className="relative h-full w-full"
+        style={{ transformStyle: 'preserve-3d' }}
+        animate={{
+          rotateY: isRevealed ? 180 : 0,
+          x: shouldShake ? [0, -8, 8, -6, 6, -4, 4, 0] : 0,
+        }}
+        transition={{
+          rotateY: { duration: 0.6, ease: 'easeInOut' },
+          x: { duration: 0.5, ease: 'easeInOut' },
+        }}
+      >
+        {/* Front face - Mystery card */}
+        <div
+          className="absolute inset-0"
+          style={{ backfaceVisibility: 'hidden' }}
+        >
+          <MysteryCardFace />
+        </div>
+
+        {/* Back face - Revealed card */}
+        <div
+          className="absolute inset-0"
+          style={{
+            backfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg)',
           }}
         >
-          {/* Confetti burst for correct answers */}
-          <ConfettiBurst isActive={showConfetti} />
-
-          {/* Card container for flip + shake */}
-          <motion.div
-            className="relative h-full w-full"
-            style={{ transformStyle: 'preserve-3d' }}
-            animate={{
-              rotateY: isRevealed ? 180 : 0,
-              x: shouldShake ? [0, -8, 8, -6, 6, -4, 4, 0] : 0,
-            }}
-            transition={{
-              rotateY: { duration: 0.6, ease: 'easeInOut' },
-              x: { duration: 0.5, ease: 'easeInOut' },
-            }}
-          >
-            {/* Front face - Mystery card */}
-            <div
-              className="absolute inset-0"
-              style={{ backfaceVisibility: 'hidden' }}
-            >
-              <MysteryCardFace />
-            </div>
-
-            {/* Back face - Revealed card */}
-            <div
-              className="absolute inset-0"
-              style={{
-                backfaceVisibility: 'hidden',
-                transform: 'rotateY(180deg)',
-              }}
-            >
-              <RevealedCardFace
-                cardData={cardData}
-                isCorrect={isCorrect}
-                isRevealed={isRevealed}
-              />
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          <RevealedCardFace
+            cardData={cardData}
+            isCorrect={isCorrect}
+            isRevealed={isRevealed}
+          />
+        </div>
+      </motion.div>
+    </div>
   )
 }
 
