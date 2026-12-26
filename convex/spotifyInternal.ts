@@ -58,7 +58,9 @@ export const upsertPlaylistWithTracks = internalMutation({
       // Delete all existing tracks
       const existingTracks = await ctx.db
         .query('playlistTracks')
-        .withIndex('by_playlistId', (q) => q.eq('playlistId', playlistId))
+        .withIndex('by_playlistId_and_position', (q) =>
+          q.eq('playlistId', playlistId),
+        )
         .collect()
 
       for (const track of existingTracks) {

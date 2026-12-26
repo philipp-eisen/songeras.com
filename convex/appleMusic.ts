@@ -2,9 +2,8 @@
 
 import { ActionCache } from '@convex-dev/action-cache'
 import { v } from 'convex/values'
-import { internalAction } from './_generated/server'
+import { env, internalAction } from './_generated/server'
 import { components, internal } from './_generated/api'
-import { env } from './env'
 import type { ActionCtx } from './_generated/server'
 import type {
   Artwork,

@@ -5,10 +5,10 @@ import {
   PauseIcon,
   PlayIcon,
 } from '@phosphor-icons/react'
-import type { ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatTime, usePreviewPlayback } from '@/hooks/use-preview-playback'
 import { cn } from '@/lib/utils'
+import type { ChangeEvent } from 'react'
 
 interface PreviewPlayerProps {
   previewUrl?: string

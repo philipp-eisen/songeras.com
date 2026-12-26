@@ -14,17 +14,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import { MusicNoteIcon } from '@phosphor-icons/react'
 
-import { api } from '../../../convex/_generated/api'
-import { BetControls } from './bet-controls'
-import { MysteryCardStack } from './mystery-card-stack'
-import { MYSTERY_CARD_ID } from './constants'
-import { PlayerStatusBar } from './player-status-bar'
-import { DraggableMysteryCard } from './round-timeline-card'
-import { TimelineDropArea } from './timeline-drop-area'
-import { TimelineViewReadonly } from './timeline-view-readonly'
-
-import type { DragEndEvent, DragOverEvent, Modifier } from '@dnd-kit/core'
-import type { GameData, TimelineData } from './types'
 import {
   getCurrentRoundCardQuery,
   getCurrentRoundSongPreviewQuery,
@@ -44,6 +33,17 @@ import {
   useSetDndItems,
   useSetWasExternalDrag,
 } from '@/stores/play-game-store'
+import { api } from '../../../convex/_generated/api'
+import { BetControls } from './bet-controls'
+import { MysteryCardStack } from './mystery-card-stack'
+import { MYSTERY_CARD_ID } from './constants'
+import { PlayerStatusBar } from './player-status-bar'
+import { DraggableMysteryCard } from './round-timeline-card'
+import { TimelineDropArea } from './timeline-drop-area'
+import { TimelineViewReadonly } from './timeline-view-readonly'
+
+import type { DragEndEvent, DragOverEvent, Modifier } from '@dnd-kit/core'
+import type { GameData, TimelineData } from './types'
 
 // Custom modifier to snap the drag overlay so the cursor is at the center of the card
 const snapCenterToCursor: Modifier = ({
@@ -134,8 +134,7 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
 
   // Effect 1: Sync DnD items when timeline cards change (handle external server updates)
   useEffect(() => {
-    const cardIds =
-      activePlayerTimeline?.cards.map((c) => c._id as string) ?? []
+    const cardIds = activePlayerTimeline?.cards.map((c) => c._id) ?? []
     const currentCardIds = items.filter((id) => id !== MYSTERY_CARD_ID)
     const cardsChanged =
       currentCardIds.length !== cardIds.length ||
@@ -153,7 +152,7 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
       }
 
       const mysteryIndex = items.indexOf(MYSTERY_CARD_ID)
-      const newItems = [...cardIds]
+      const newItems: Array<string> = [...cardIds]
       const insertAt = Math.min(mysteryIndex, cardIds.length)
       newItems.splice(insertAt, 0, MYSTERY_CARD_ID)
       setDndItems(newItems)
@@ -172,9 +171,8 @@ export function GameControlsBar({ game, timelines }: GameControlsBarProps) {
     if (placementIdx === undefined) return
     if (items.includes(MYSTERY_CARD_ID)) return
 
-    const cardIds =
-      activePlayerTimeline?.cards.map((c) => c._id as string) ?? []
-    const newItems = [...cardIds]
+    const cardIds = activePlayerTimeline?.cards.map((c) => c._id) ?? []
+    const newItems: Array<string> = [...cardIds]
     newItems.splice(Math.min(placementIdx, cardIds.length), 0, MYSTERY_CARD_ID)
     setDndItems(newItems)
   }, [

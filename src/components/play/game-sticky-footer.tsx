@@ -1,9 +1,9 @@
 import { CursorClickIcon, EyeIcon, HourglassIcon } from '@phosphor-icons/react'
 
-import { ActionButtons } from './action-zone'
-import type { GameData } from './types'
 import { cn } from '@/lib/utils'
 import { useActivePlayer, useIsActivePlayer } from '@/stores/play-game-store'
+import { ActionButtons } from './action-zone'
+import type { GameData } from './types'
 
 interface GameStickyFooterProps {
   game: GameData

@@ -1,7 +1,6 @@
-import { forwardRef, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { CoinIcon, StackIcon } from '@phosphor-icons/react'
 
-import type { GameData, TimelineData } from './types'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
@@ -11,6 +10,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import type { Ref } from 'react'
+import type { GameData, TimelineData } from './types'
 
 interface PlayerStatusBarProps {
   game: GameData
@@ -65,62 +66,67 @@ interface PlayerStatusItemProps {
   cardCount: number
   isActive: boolean
   showTokens: boolean
+  ref: Ref<HTMLDivElement>
 }
 
-const PlayerStatusItem = forwardRef<HTMLDivElement, PlayerStatusItemProps>(
-  function PlayerStatusItem({ player, cardCount, isActive, showTokens }, ref) {
-    // Get initials from display name
-    const initials = player.displayName
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2)
+function PlayerStatusItem({
+  player,
+  cardCount,
+  isActive,
+  showTokens,
+  ref,
+}: PlayerStatusItemProps) {
+  // Get initials from display name
+  const initials = player.displayName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
 
-    return (
-      <div
-        ref={ref}
-        className={cn(
-          'flex min-w-[120px] flex-1 items-center gap-2 rounded-lg border p-2 transition-all duration-[400ms] ease-in-out md:min-w-[140px]',
-          isActive && [
-            'border-2 border-primary bg-primary/5',
-            'shadow-md shadow-primary/20',
-            'scale-[1.02]',
-          ],
-        )}
-      >
-        <Avatar size="sm">
-          <AvatarFallback>{initials}</AvatarFallback>
-        </Avatar>
-        <div className="flex flex-1 flex-col gap-0.5 overflow-hidden">
-          <div className="flex items-center gap-1 truncate">
-            <span className="truncate text-sm font-medium">
-              {player.displayName}
-            </span>
-            {player.isCurrentUser && (
-              <Badge className="shrink-0 px-1 text-[10px]">You</Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        'flex min-w-[120px] flex-1 items-center gap-2 rounded-lg border p-2 transition-all duration-[400ms] ease-in-out md:min-w-[140px]',
+        isActive && [
+          'border-2 border-primary bg-primary/5',
+          'shadow-md shadow-primary/20',
+          'scale-[1.02]',
+        ],
+      )}
+    >
+      <Avatar size="sm">
+        <AvatarFallback>{initials}</AvatarFallback>
+      </Avatar>
+      <div className="flex flex-1 flex-col gap-0.5 overflow-hidden">
+        <div className="flex items-center gap-1 truncate">
+          <span className="truncate text-sm font-medium">
+            {player.displayName}
+          </span>
+          {player.isCurrentUser && (
+            <Badge className="shrink-0 px-1 text-[10px]">You</Badge>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Tooltip>
+            <TooltipTrigger className="flex cursor-default items-center gap-0.5">
+              <StackIcon weight="duotone" className="size-3" />
+              {cardCount}
+            </TooltipTrigger>
+            <TooltipContent>Cards in timeline</TooltipContent>
+          </Tooltip>
+          {showTokens && (
             <Tooltip>
               <TooltipTrigger className="flex cursor-default items-center gap-0.5">
-                <StackIcon weight="duotone" className="size-3" />
-                {cardCount}
+                <CoinIcon weight="duotone" className="size-3" />
+                {player.tokenBalance}
               </TooltipTrigger>
-              <TooltipContent>Cards in timeline</TooltipContent>
+              <TooltipContent>Tokens</TooltipContent>
             </Tooltip>
-            {showTokens && (
-              <Tooltip>
-                <TooltipTrigger className="flex cursor-default items-center gap-0.5">
-                  <CoinIcon weight="duotone" className="size-3" />
-                  {player.tokenBalance}
-                </TooltipTrigger>
-                <TooltipContent>Tokens</TooltipContent>
-              </Tooltip>
-            )}
-          </div>
+          )}
         </div>
       </div>
-    )
-  },
-)
+    </div>
+  )
+}

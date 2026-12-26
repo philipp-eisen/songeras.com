@@ -6,12 +6,12 @@ import {
   WarningIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import type { api } from '../../../convex/_generated/api'
-import type { FunctionReturnType } from 'convex/server'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import type { FunctionReturnType } from 'convex/server'
+import type { api } from '../../../convex/_generated/api'
 
 export type PlaylistData = FunctionReturnType<
   typeof api.playlists.listMine

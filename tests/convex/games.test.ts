@@ -8,7 +8,9 @@ it('deals starting cards and draws the deck in order', async () => {
   const cards = await t.run((ctx) =>
     ctx.db
       .query('gameCards')
-      .withIndex('by_gameId', (q) => q.eq('gameId', gameId))
+      .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
+        q.eq('gameId', gameId),
+      )
       .collect(),
   )
   expect(cards.filter((card) => card.state === 'timeline')).toHaveLength(2)
@@ -36,7 +38,7 @@ it('draws legacy cards without a deck order last', async () => {
   const legacyId = await t.run(async (ctx) => {
     const cards = await ctx.db
       .query('gameCards')
-      .withIndex('by_gameId_and_state', (q) =>
+      .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
         q.eq('gameId', gameId).eq('state', 'deck'),
       )
       .collect()

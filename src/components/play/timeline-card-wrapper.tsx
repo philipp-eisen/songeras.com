@@ -1,8 +1,7 @@
 import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
-import type { ReactNode } from 'react'
-
 import { cn } from '@/lib/utils'
+import type { ReactNode } from 'react'
 
 interface TimelineCardWrapperProps {
   releaseYear: number

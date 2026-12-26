@@ -120,7 +120,7 @@ export const getAllTimelines = query({
     // Get all players and verify access
     const allPlayers = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_gameId', (q) => q.eq('gameId', args.gameId))
+      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
       .collect()
 
     const isHost = game.hostUserId === identity.subject

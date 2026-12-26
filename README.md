@@ -5,33 +5,34 @@ The app uses TanStack Start, React, Convex, Better Auth, and Cloudflare Workers.
 
 ## Local setup
 
-Use Node.js 22.12 or later. `package.json` pins the pnpm version.
+Use the Node.js version in `.node-version` (22.22.2 or later also works) and pnpm.
+`package.json` pins the pnpm version.
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 On first use, Convex asks you to select a development deployment. It writes
 `CONVEX_DEPLOYMENT` and `VITE_CONVEX_URL` to `.env.local`.
 
-Set these backend variables in the Convex dashboard. `convex/env.ts` validates them.
+Set these backend variables in the Convex dashboard. `convex/convex.config.ts` declares them.
 
 - `SITE_URL`, the frontend URL.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`.
 - `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY`.
 
-Use `corepack pnpm dev:web` to run only the frontend against an existing backend.
+Use `pnpm dev:web` to run only the frontend against an existing backend.
 
 ## Checks
 
 ```sh
-corepack pnpm typecheck
-corepack pnpm lint --max-warnings 0
-corepack pnpm format:check
-corepack pnpm test
-corepack pnpm build
+pnpm typecheck
+pnpm lint --max-warnings 0
+pnpm format:check
+pnpm test
+pnpm build
 ```
 
 Tests run locally without credentials or a live backend. They cover game rules,

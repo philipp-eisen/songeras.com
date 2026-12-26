@@ -7,8 +7,6 @@ import {
 } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 
-import { api } from '../../../convex/_generated/api'
-import type { GameData } from './types'
 import { Button } from '@/components/ui/button'
 import {
   useActionState,
@@ -18,6 +16,8 @@ import {
   useMyPlayer,
   useWrapAction,
 } from '@/stores/play-game-store'
+import { api } from '../../../convex/_generated/api'
+import type { GameData } from './types'
 
 /** Wrapper that adds a pulsing scale animation to indicate an active CTA */
 function PulsingCtaWrapper({ children }: { children: React.ReactNode }) {

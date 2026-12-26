@@ -3,8 +3,6 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { useMutation } from 'convex/react'
 import { useState } from 'react'
 import { ArrowsClockwiseIcon, GoogleLogoIcon } from '@phosphor-icons/react'
-import { api } from '../../convex/_generated/api'
-import type { Id } from '../../convex/_generated/dataModel'
 import { listMyPlaylistsQuery } from '@/lib/convex-queries'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
@@ -24,6 +22,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AppLogo } from '@/components/app-logo'
+import { api } from '../../convex/_generated/api'
+import type { Id } from '../../convex/_generated/dataModel'
 
 export const Route = createFileRoute('/')({
   loader: async ({ context }) => {

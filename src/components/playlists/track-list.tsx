@@ -1,6 +1,4 @@
 import { MusicNotesIcon } from '@phosphor-icons/react'
-import { TrackItem } from './track-item'
-import type { TrackData } from './track-item'
 import {
   Card,
   CardContent,
@@ -8,6 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { TrackItem } from './track-item'
+import type { TrackData } from './track-item'
 
 interface TrackListProps {
   tracks: Array<TrackData>

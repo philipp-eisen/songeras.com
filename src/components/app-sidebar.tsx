@@ -7,7 +7,6 @@ import {
   SignOutIcon,
 } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import type { Icon } from '@phosphor-icons/react'
 import { authClient } from '@/lib/auth-client'
 import { AppLogo } from '@/components/app-logo'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -33,6 +32,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import type { Icon } from '@phosphor-icons/react'
 
 const menuItems: Array<{ title: string; url: string; icon: Icon }> = [
   {

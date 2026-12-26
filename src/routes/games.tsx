@@ -8,8 +8,6 @@ import {
   GameControllerIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { api } from '../../convex/_generated/api'
-import type { Id } from '../../convex/_generated/dataModel'
 import { listMyGamesQuery } from '@/lib/convex-queries'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
@@ -27,6 +25,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { api } from '../../convex/_generated/api'
+import type { Id } from '../../convex/_generated/dataModel'
 
 export const Route = createFileRoute('/games')({
   beforeLoad: ({ context }) => {

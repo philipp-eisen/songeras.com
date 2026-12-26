@@ -37,8 +37,12 @@ export const listMine = query({
 
     const playlists = await ctx.db
       .query('playlists')
-      .withIndex('by_ownerUserId', (q) => q.eq('ownerUserId', identity.subject))
+      .withIndex('by_ownerUserId_and_source_and_sourcePlaylistId', (q) =>
+        q.eq('ownerUserId', identity.subject),
+      )
       .collect()
+
+    playlists.sort((a, b) => a._creationTime - b._creationTime)
 
     return playlists.map((p) => ({
       _id: p._id,

@@ -2,10 +2,10 @@ import { SealQuestionIcon } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
-import { ConfettiBurst } from './confetti-burst'
-import { CardText } from './card-text'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { ConfettiBurst } from './confetti-burst'
+import { CardText } from './card-text'
 
 interface RoundTimelineCardProps {
   /** Whether to show the revealed (back) side */

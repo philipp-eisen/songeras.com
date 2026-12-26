@@ -1,5 +1,7 @@
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
+import { Card, CardContent } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { isPlacementCorrect } from '../../../shared/game-rules'
 import { GameCard } from './game-card'
 import { RoundTimelineCard } from './round-timeline-card'
@@ -9,9 +11,6 @@ import { TimelineRail } from './timeline-rail'
 
 import type { ReactNode } from 'react'
 import type { CardData, GameData, TimelineData } from './types'
-
-import { Card, CardContent } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
 
 export interface TimelineViewReadonlyProps {
   timeline: TimelineData

@@ -49,7 +49,7 @@ async function reindexPlayerSeats(
 ): Promise<void> {
   const players = await ctx.db
     .query('gamePlayers')
-    .withIndex('by_gameId', (q) => q.eq('gameId', gameId))
+    .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', gameId))
     .collect()
 
   players.sort((a, b) => a.seatIndex - b.seatIndex)
@@ -194,7 +194,7 @@ export const addLocalPlayer = mutation({
     // Get current player count
     const players = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_gameId', (q) => q.eq('gameId', args.gameId))
+      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
       .collect()
 
     const playerId = await ctx.db.insert('gamePlayers', {
@@ -311,7 +311,7 @@ export const joinByCode = mutation({
     // Get current player count
     const players = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_gameId', (q) => q.eq('gameId', game._id))
+      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
       .collect()
 
     // Create user seat
@@ -394,7 +394,7 @@ export const deleteGame = mutation({
     // Delete all players
     const players = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_gameId', (q) => q.eq('gameId', args.gameId))
+      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
       .collect()
 
     for (const player of players) {
@@ -451,7 +451,7 @@ export const start = mutation({
     // Get all players
     const players = await ctx.db
       .query('gamePlayers')
-      .withIndex('by_gameId', (q) => q.eq('gameId', args.gameId))
+      .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', args.gameId))
       .collect()
 
     if (players.length < 1) {
@@ -629,7 +629,7 @@ async function buildGameResponse(
   // Get all players
   const players = await ctx.db
     .query('gamePlayers')
-    .withIndex('by_gameId', (q) => q.eq('gameId', game._id))
+    .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
     .collect()
 
   players.sort((a, b) => a.seatIndex - b.seatIndex)
@@ -649,7 +649,7 @@ async function buildGameResponse(
   // Count remaining deck cards
   const deckCards = await ctx.db
     .query('gameCards')
-    .withIndex('by_gameId_and_state', (q) =>
+    .withIndex('by_gameId_and_state_and_deckOrder', (q) =>
       q.eq('gameId', game._id).eq('state', 'deck'),
     )
     .collect()
@@ -816,7 +816,7 @@ export const listMine = query({
         const playlist = await ctx.db.get('playlists', game.playlistId)
         const players = await ctx.db
           .query('gamePlayers')
-          .withIndex('by_gameId', (q) => q.eq('gameId', game._id))
+          .withIndex('by_gameId_and_seatIndex', (q) => q.eq('gameId', game._id))
           .collect()
 
         return {

@@ -33,17 +33,11 @@ export default defineSchema({
     totalTracks: v.number(), // Total tracks imported
     readyTracks: v.number(), // Tracks ready to play
     unmatchedTracks: v.number(), // Tracks that couldn't be matched
-  })
-    .index('by_ownerUserId', ['ownerUserId'])
-    .index('by_ownerUserId_and_sourcePlaylistId', [
-      'ownerUserId',
-      'sourcePlaylistId',
-    ])
-    .index('by_ownerUserId_and_source_and_sourcePlaylistId', [
-      'ownerUserId',
-      'source',
-      'sourcePlaylistId',
-    ]),
+  }).index('by_ownerUserId_and_source_and_sourcePlaylistId', [
+    'ownerUserId',
+    'source',
+    'sourcePlaylistId',
+  ]),
 
   // Tracks belonging to a playlist (one playlist owns each track)
   playlistTracks: defineTable({
@@ -70,7 +64,6 @@ export default defineSchema({
     // Set when status is 'unmatched'
     unmatchedReason: v.optional(v.string()),
   })
-    .index('by_playlistId', ['playlistId'])
     .index('by_playlistId_and_position', ['playlistId', 'position'])
     .index('by_playlistId_and_status', ['playlistId', 'status']),
 
@@ -106,8 +99,7 @@ export default defineSchema({
     finishedAt: v.optional(v.number()),
   })
     .index('by_joinCode', ['joinCode'])
-    .index('by_hostUserId', ['hostUserId'])
-    .index('by_hostUserId_and_phase', ['hostUserId', 'phase']),
+    .index('by_hostUserId', ['hostUserId']),
 
   // Player seats in a game
   gamePlayers: defineTable({
@@ -119,7 +111,6 @@ export default defineSchema({
     tokenBalance: v.number(),
     isHostSeat: v.boolean(), // First seat is always the host's
   })
-    .index('by_gameId', ['gameId'])
     .index('by_gameId_and_seatIndex', ['gameId', 'seatIndex'])
     .index('by_gameId_and_userId', ['gameId', 'userId'])
     .index('by_userId', ['userId']),
@@ -134,15 +125,12 @@ export default defineSchema({
     ownerPlayerId: v.optional(v.id('gamePlayers')), // Set when in timeline
     deckOrder: v.optional(v.number()), // Order in draw pile (for deterministic shuffling)
   })
-    .index('by_gameId', ['gameId'])
-    .index('by_gameId_and_state', ['gameId', 'state'])
     .index('by_trackId', ['trackId'])
     .index('by_gameId_and_state_and_deckOrder', [
       'gameId',
       'state',
       'deckOrder',
-    ])
-    .index('by_gameId_and_ownerPlayerId', ['gameId', 'ownerPlayerId']),
+    ]),
 
   // Timeline entries: ordered cards in a player's timeline
   timelineEntries: defineTable({
@@ -150,8 +138,5 @@ export default defineSchema({
     playerId: v.id('gamePlayers'),
     cardId: v.id('gameCards'),
     position: v.number(), // 0-indexed position in the timeline
-  })
-    .index('by_playerId', ['playerId'])
-    .index('by_playerId_and_position', ['playerId', 'position'])
-    .index('by_cardId', ['cardId']),
+  }).index('by_playerId_and_position', ['playerId', 'position']),
 })
